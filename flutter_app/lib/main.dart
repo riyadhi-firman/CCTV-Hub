@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'app.dart';
+import 'live_app.dart';
 
-void main() => runApp(const CctvHubApp());
+void main() => runApp(const LiveCctvApp());
 
 /* Legacy Flutter scaffold retained below until migration cleanup. */
 class MyApp extends StatelessWidget {
