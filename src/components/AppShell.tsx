@@ -7,6 +7,7 @@ import {
   FileText,
   Film,
   HardDrive,
+  Download,
   LogOut,
   Menu,
   Settings,
@@ -190,6 +191,14 @@ export function AppShell() {
             </NavLink>
           );
         })}
+        <a
+          href="/downloads/CCTV-Hub-flutter.apk"
+          download
+          className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition-colors"
+        >
+          <Download className="h-4 w-4 shrink-0" />
+          <span>Download APK Android</span>
+        </a>
       </nav>
 
       <div className="border-t border-slate-800/80 p-4">
