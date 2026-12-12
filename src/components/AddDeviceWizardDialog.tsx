@@ -8,9 +8,11 @@ import {
   RefreshCw,
   Search,
   Server,
+  ShieldAlert,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/src/api/client';
+import { useAuthStore } from '@/src/store/authStore';
 import type {
   DeviceProtocol,
   DiscoveredDevice,
@@ -116,6 +118,7 @@ function ProbeSnapshotThumb({
 
 export function AddDeviceWizardDialog({ open, onOpenChange }: AddDeviceWizardDialogProps) {
   const queryClient = useQueryClient();
+  const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
   const [step, setStep] = useState<1 | 2>(1);
 
   // Step 1 state: Discovery + Manual Form
@@ -255,6 +258,43 @@ export function AddDeviceWizardDialog({ open, onOpenChange }: AddDeviceWizardDia
     },
   });
 
+  const whitelistMutation = useMutation({
+    mutationFn: async (entry: string) => {
+      const current = await apiClient.getSettings();
+      const existingTokens = current.allowed_device_cidrs
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!existingTokens.includes(entry)) {
+        existingTokens.push(entry);
+      }
+      return apiClient.updateSettings({
+        allowed_device_cidrs: existingTokens.join(','),
+      });
+    },
+    onSuccess: (updated, entry) => {
+      queryClient.setQueryData(['admin-settings'], updated);
+      setWizardError(null);
+      toast.success(`Rentang ${entry} ditambahkan ke whitelist jaringan. Menguji ulang koneksi...`);
+      probeMutation.mutate();
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : 'Gagal memperbarui whitelist jaringan');
+    },
+  });
+
+  const blockedIpMatch = wizardError?.match(/\bIP\s+([0-9a-fA-F:.]+)\s+berada di luar/i);
+  const isCidrBlockedError = Boolean(
+    wizardError &&
+      (wizardError.includes('ALLOWED_DEVICE_CIDRS') ||
+        wizardError.includes('di luar rentang jaringan CCTV')),
+  );
+  const suggestedCidrEntry = blockedIpMatch?.[1]
+    ? blockedIpMatch[1].includes(':')
+      ? `${blockedIpMatch[1]}/128`
+      : `${blockedIpMatch[1]}/32`
+    : null;
+
   const applyDiscovered = (dev: DiscoveredDevice) => {
     setHost(dev.host);
     setPort(dev.port);
@@ -282,9 +322,47 @@ export function AddDeviceWizardDialog({ open, onOpenChange }: AddDeviceWizardDia
         {wizardError && (
           <div
             role="alert"
-            className="mb-4 rounded-md border border-red-900/60 bg-red-950/40 px-3.5 py-2.5 text-sm text-red-300"
+            className="mb-4 rounded-md border border-red-900/60 bg-red-950/40 px-3.5 py-3 text-sm text-red-300 space-y-2.5"
           >
-            {wizardError}
+            <div className="flex items-start gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-red-400" />
+              <span>{wizardError}</span>
+            </div>
+            {isCidrBlockedError && (
+              <div className="pt-1 border-t border-red-900/40 flex flex-wrap items-center justify-between gap-2 text-xs text-red-200/90">
+                <span>
+                  {isAdmin
+                    ? 'Secara default hanya IP LAN privat yang diizinkan. Tambahkan IP publik/VPN ini ke whitelist:'
+                    : 'Hubungi Administrator untuk mengizinkan IP/subnet ini di Pengaturan Aplikasi.'}
+                </span>
+                {isAdmin && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {suggestedCidrEntry && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={whitelistMutation.isPending}
+                        onClick={() => whitelistMutation.mutate(suggestedCidrEntry)}
+                      >
+                        {whitelistMutation.isPending
+                          ? 'Menyimpan...'
+                          : `Izinkan IP ${suggestedCidrEntry}`}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={whitelistMutation.isPending}
+                      onClick={() => whitelistMutation.mutate('0.0.0.0/0')}
+                    >
+                      Izinkan Semua IP Publik (0.0.0.0/0)
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -389,12 +467,12 @@ export function AddDeviceWizardDialog({ open, onOpenChange }: AddDeviceWizardDia
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="wiz-host">IP Address / Host LAN</Label>
+                <Label htmlFor="wiz-host">IP Address / Host DVR/NVR</Label>
                 <Input
                   id="wiz-host"
                   value={host}
                   onChange={(e) => setHost(e.target.value)}
-                  placeholder="192.168.1.64"
+                  placeholder="192.168.1.64 atau IP Publik / DDNS"
                   className="font-mono"
                 />
               </div>

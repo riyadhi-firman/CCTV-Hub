@@ -58,13 +58,52 @@ const deviceAesKey = (() => {
   return crypto.randomBytes(32);
 })();
 
-const ALLOWED_CIDRS = (
-  process.env.ALLOWED_DEVICE_CIDRS || '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16'
-)
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean)
-  .map((cidr) => ipaddr.parseCIDR(cidr));
+const DEFAULT_ALLOWED_DEVICE_CIDRS =
+  process.env.ALLOWED_DEVICE_CIDRS || '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16';
+
+function parseAllowedCidrs(raw: string):
+  | { ok: true; normalized: string; parsed: Array<[ipaddr.IPv4 | ipaddr.IPv6, number]> }
+  | { ok: false; error: string } {
+  const tokens = raw
+    .split(/[,\n;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (tokens.length === 0) {
+    return { ok: false, error: 'Minimal satu rentang CIDR atau alamat IP harus diisi' };
+  }
+
+  const parsed: Array<[ipaddr.IPv4 | ipaddr.IPv6, number]> = [];
+  const normalized: string[] = [];
+
+  for (const token of tokens) {
+    let cidrStr = token;
+    if (!token.includes('/')) {
+      if (!ipaddr.isValid(token)) {
+        return { ok: false, error: `Format IP atau CIDR tidak valid: ${token}` };
+      }
+      const addr = ipaddr.parse(token);
+      cidrStr = addr.kind() === 'ipv4' ? `${addr.toString()}/32` : `${addr.toString()}/128`;
+    }
+    try {
+      const parsedCidr = ipaddr.parseCIDR(cidrStr);
+      const canon = `${parsedCidr[0].toString()}/${parsedCidr[1]}`;
+      if (!normalized.includes(canon)) {
+        normalized.push(canon);
+        parsed.push(parsedCidr);
+      }
+    } catch {
+      return { ok: false, error: `Format IP atau CIDR tidak valid: ${token}` };
+    }
+  }
+
+  return { ok: true, normalized: normalized.join(','), parsed };
+}
+
+let activeAllowedCidrs = (() => {
+  const res = parseAllowedCidrs(DEFAULT_ALLOWED_DEVICE_CIDRS);
+  return res.ok ? res.parsed : [];
+})();
 
 const CORS_ORIGINS = new Set(
   (
@@ -168,6 +207,7 @@ interface AppSettingsRecord {
   logo_data_url: string | null;
   accent_color: string;
   default_grid_layout: 1 | 4 | 9 | 16;
+  allowed_device_cidrs: string;
   telegram_enabled: boolean;
   telegram_bot_token_enc: string | null;
   telegram_chat_id: string | null;
@@ -199,6 +239,7 @@ const appSettings: AppSettingsRecord = {
   logo_data_url: null,
   accent_color: '#3B82F6',
   default_grid_layout: 4,
+  allowed_device_cidrs: DEFAULT_ALLOWED_DEVICE_CIDRS,
   telegram_enabled: false,
   telegram_bot_token_enc: null,
   telegram_chat_id: null,
@@ -585,7 +626,7 @@ function checkIpAllowed(rawIp: string): { ok: true } | { ok: false; reason: stri
     return { ok: true };
   }
 
-  const allowed = ALLOWED_CIDRS.some((cidr) => {
+  const allowed = activeAllowedCidrs.some((cidr) => {
     try {
       return addr.match(cidr);
     } catch {
@@ -2145,6 +2186,7 @@ export function createApp() {
       logo_data_url: appSettings.logo_data_url,
       accent_color: appSettings.accent_color,
       default_grid_layout: appSettings.default_grid_layout,
+      allowed_device_cidrs: appSettings.allowed_device_cidrs,
       telegram_enabled: appSettings.telegram_enabled,
       has_telegram_bot_token: Boolean(appSettings.telegram_bot_token_enc),
       telegram_bot_token_masked: masked,
@@ -2179,6 +2221,7 @@ export function createApp() {
     clear_logo: z.boolean().optional(),
     accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
     default_grid_layout: z.union([z.literal(1), z.literal(4), z.literal(9), z.literal(16)]).optional(),
+    allowed_device_cidrs: z.string().trim().max(2000).optional(),
     telegram_enabled: z.boolean().optional(),
     telegram_bot_token: z.string().max(256).optional(),
     clear_telegram_bot_token: z.boolean().optional(),
@@ -2197,6 +2240,16 @@ export function createApp() {
       return;
     }
     const d = parsed.data;
+
+    if (d.allowed_device_cidrs !== undefined) {
+      const cidrCheck = parseAllowedCidrs(d.allowed_device_cidrs);
+      if (!cidrCheck.ok) {
+        res.status(400).json({ error: cidrCheck.error, code: 'BAD_REQUEST' });
+        return;
+      }
+      appSettings.allowed_device_cidrs = cidrCheck.normalized;
+      activeAllowedCidrs = cidrCheck.parsed;
+    }
 
     if (d.clear_logo) {
       appSettings.logo_data_url = null;

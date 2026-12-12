@@ -1,10 +1,12 @@
 use crate::{
     audit::record_audit,
     auth::middleware::AuthUser,
+    config::AppConfig,
     crypto::{decrypt_device_secret, encrypt_device_secret},
     db::DbPool,
     error::{AppError, AppResult},
     events::DeviceEventPublic,
+    ssrf::parse_allowed_cidrs,
     state::AppState,
 };
 use axum::{
@@ -35,6 +37,7 @@ struct AppSettingsRow {
     telegram_bot_token_enc: Option<String>,
     telegram_chat_id: Option<String>,
     telegram_notify_events: String,
+    allowed_device_cidrs: Option<String>,
     updated_at: DateTime<Utc>,
 }
 
@@ -54,6 +57,7 @@ pub struct AppSettingsPublic {
     pub logo_data_url: Option<String>,
     pub accent_color: String,
     pub default_grid_layout: i32,
+    pub allowed_device_cidrs: String,
     pub telegram_enabled: bool,
     pub has_telegram_bot_token: bool,
     pub telegram_bot_token_masked: Option<String>,
@@ -70,6 +74,7 @@ pub struct UpdateAppSettingsRequest {
     pub clear_logo: Option<bool>,
     pub accent_color: Option<String>,
     pub default_grid_layout: Option<i32>,
+    pub allowed_device_cidrs: Option<String>,
     pub telegram_enabled: Option<bool>,
     pub telegram_bot_token: Option<String>,
     pub clear_telegram_bot_token: Option<bool>,
@@ -156,7 +161,7 @@ async fn ensure_settings_row(db: &DbPool) -> AppResult<AppSettingsRow> {
         r#"
         SELECT app_name, app_subtitle, logo_data_url, accent_color, default_grid_layout,
                telegram_enabled, telegram_bot_token_enc, telegram_chat_id,
-               telegram_notify_events, updated_at
+               telegram_notify_events, allowed_device_cidrs, updated_at
         FROM app_settings
         WHERE id = 1
         "#,
@@ -191,7 +196,7 @@ async fn ensure_settings_row(db: &DbPool) -> AppResult<AppSettingsRow> {
         r#"
         SELECT app_name, app_subtitle, logo_data_url, accent_color, default_grid_layout,
                telegram_enabled, telegram_bot_token_enc, telegram_chat_id,
-               telegram_notify_events, updated_at
+               telegram_notify_events, allowed_device_cidrs, updated_at
         FROM app_settings
         WHERE id = 1
         "#,
@@ -200,6 +205,20 @@ async fn ensure_settings_row(db: &DbPool) -> AppResult<AppSettingsRow> {
     .await?;
 
     Ok(row)
+}
+
+pub async fn load_effective_allowed_cidrs(
+    db: &DbPool,
+    config: &AppConfig,
+) -> anyhow::Result<Vec<ipnet::IpNet>> {
+    if let Ok(row) = ensure_settings_row(db).await {
+        if let Some(raw) = row.allowed_device_cidrs.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            if let Ok((_norm, parsed)) = parse_allowed_cidrs(raw) {
+                return Ok(parsed);
+            }
+        }
+    }
+    config.parsed_allowed_cidrs()
 }
 
 #[utoipa::path(
@@ -240,12 +259,19 @@ pub async fn get_settings(
         .and_then(|enc| decrypt_device_secret(&state.device_key, enc).ok())
         .map(|plain| mask_bot_token(&plain));
 
+    let effective_cidrs = row
+        .allowed_device_cidrs
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| state.config.allowed_device_cidrs.clone());
+
     Ok(Json(AppSettingsPublic {
         app_name: row.app_name,
         app_subtitle: row.app_subtitle,
         logo_data_url: row.logo_data_url,
         accent_color: row.accent_color,
         default_grid_layout: row.default_grid_layout,
+        allowed_device_cidrs: effective_cidrs,
         telegram_enabled: row.telegram_enabled,
         has_telegram_bot_token: row.telegram_bot_token_enc.is_some(),
         telegram_bot_token_masked: masked,
@@ -379,6 +405,14 @@ pub async fn update_settings(
         None => current.telegram_notify_events,
     };
 
+    let (next_allowed_cidrs_db, parsed_cidrs_opt) = match payload.allowed_device_cidrs {
+        Some(raw) => {
+            let (norm, parsed) = parse_allowed_cidrs(&raw).map_err(AppError::BadRequest)?;
+            (Some(norm), Some(parsed))
+        }
+        None => (current.allowed_device_cidrs, None),
+    };
+
     let now = Utc::now();
     sqlx::query(
         r#"
@@ -392,7 +426,8 @@ pub async fn update_settings(
             telegram_bot_token_enc = $7,
             telegram_chat_id = $8,
             telegram_notify_events = $9,
-            updated_at = $10
+            allowed_device_cidrs = $10,
+            updated_at = $11
         WHERE id = 1
         "#,
     )
@@ -405,9 +440,14 @@ pub async fn update_settings(
     .bind(&next_tg_token_enc)
     .bind(&next_chat_id)
     .bind(&next_events_csv)
+    .bind(&next_allowed_cidrs_db)
     .bind(now)
     .execute(&state.db)
     .await?;
+
+    if let Some(parsed) = parsed_cidrs_opt {
+        *state.allowed_cidrs.write().await = parsed;
+    }
 
     record_audit(
         &state.db,

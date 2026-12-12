@@ -78,6 +78,42 @@ fn is_link_local_or_metadata(ip: Ipv4Addr) -> bool {
     octets[0] == 169 && octets[1] == 254
 }
 
+pub fn parse_cidr_or_ip(token: &str) -> Result<IpNet, String> {
+    let trimmed = token.trim();
+    if let Ok(net) = trimmed.parse::<IpNet>() {
+        return Ok(net);
+    }
+    if let Ok(ip) = trimmed.parse::<IpAddr>() {
+        return Ok(IpNet::from(ip));
+    }
+    Err(format!("Format CIDR atau alamat IP tidak valid: {trimmed}"))
+}
+
+pub fn parse_allowed_cidrs(raw: &str) -> Result<(String, Vec<IpNet>), String> {
+    let tokens: Vec<&str> = raw
+        .split([',', '\n', ';'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    if tokens.is_empty() {
+        return Err("Minimal satu rentang CIDR atau alamat IP harus dikonfigurasi".to_string());
+    }
+
+    let mut parsed = Vec::with_capacity(tokens.len());
+    let mut normalized = Vec::with_capacity(tokens.len());
+    for token in tokens {
+        let net = parse_cidr_or_ip(token)?;
+        let net_str = net.to_string();
+        if !normalized.contains(&net_str) {
+            normalized.push(net_str);
+            parsed.push(net);
+        }
+    }
+
+    Ok((normalized.join(","), parsed))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

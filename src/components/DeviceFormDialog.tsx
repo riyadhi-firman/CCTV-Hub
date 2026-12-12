@@ -3,9 +3,11 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/src/api/client';
 import type { DeviceProtocol, DevicePublic } from '@/src/api/schema';
+import { useAuthStore } from '@/src/store/authStore';
 import {
   Button,
   Dialog,
@@ -47,6 +49,7 @@ export function DeviceFormDialog({
   editingDevice,
 }: DeviceFormDialogProps) {
   const queryClient = useQueryClient();
+  const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
   const [formError, setFormError] = useState<string | null>(null);
 
   const form = useForm<DeviceFormValues>({
@@ -135,6 +138,42 @@ export function DeviceFormDialog({
     },
   });
 
+  const whitelistMutation = useMutation({
+    mutationFn: async (entry: string) => {
+      const current = await apiClient.getSettings();
+      const existingTokens = current.allowed_device_cidrs
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!existingTokens.includes(entry)) {
+        existingTokens.push(entry);
+      }
+      return apiClient.updateSettings({
+        allowed_device_cidrs: existingTokens.join(','),
+      });
+    },
+    onSuccess: (updated, entry) => {
+      queryClient.setQueryData(['admin-settings'], updated);
+      setFormError(null);
+      toast.success(`Rentang ${entry} diizinkan. Silakan klik Simpan kembali.`);
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : 'Gagal memperbarui whitelist jaringan');
+    },
+  });
+
+  const blockedIpMatch = formError?.match(/\bIP\s+([0-9a-fA-F:.]+)\s+berada di luar/i);
+  const isCidrBlockedError = Boolean(
+    formError &&
+      (formError.includes('ALLOWED_DEVICE_CIDRS') ||
+        formError.includes('di luar rentang jaringan CCTV')),
+  );
+  const suggestedCidrEntry = blockedIpMatch?.[1]
+    ? blockedIpMatch[1].includes(':')
+      ? `${blockedIpMatch[1]}/128`
+      : `${blockedIpMatch[1]}/32`
+    : null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -144,16 +183,45 @@ export function DeviceFormDialog({
           </DialogTitle>
           <DialogDescription>
             Kredensial dienkripsi dengan AES-256-GCM di server dan tidak pernah dikirim ulang ke
-            browser. Hanya host pada subnet LAN yang diizinkan.
+            browser. Mendukung IP LAN, VPN, atau IP publik yang diizinkan di Pengaturan.
           </DialogDescription>
         </DialogHeader>
 
         {formError && (
           <div
             role="alert"
-            className="mb-4 rounded-md border border-red-900/60 bg-red-950/40 px-3.5 py-2.5 text-sm text-red-300"
+            className="mb-4 rounded-md border border-red-900/60 bg-red-950/40 px-3.5 py-3 text-sm text-red-300 space-y-2"
           >
-            {formError}
+            <div className="flex items-start gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-red-400" />
+              <span>{formError}</span>
+            </div>
+            {isCidrBlockedError && isAdmin && (
+              <div className="pt-1 border-t border-red-900/40 flex flex-wrap items-center gap-2 text-xs">
+                {suggestedCidrEntry && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={whitelistMutation.isPending}
+                    onClick={() => whitelistMutation.mutate(suggestedCidrEntry)}
+                  >
+                    {whitelistMutation.isPending
+                      ? 'Menyimpan...'
+                      : `Izinkan IP ${suggestedCidrEntry}`}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={whitelistMutation.isPending}
+                  onClick={() => whitelistMutation.mutate('0.0.0.0/0')}
+                >
+                  Izinkan Semua IP Publik (0.0.0.0/0)
+                </Button>
+              </div>
+            )}
           </div>
         )}
 
@@ -172,10 +240,10 @@ export function DeviceFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="dev-host">IP Address / Host LAN</Label>
+              <Label htmlFor="dev-host">IP Address / Host DVR/NVR</Label>
               <Input
                 id="dev-host"
-                placeholder="192.168.1.64"
+                placeholder="192.168.1.64 atau IP Publik"
                 className="font-mono"
                 {...form.register('host')}
               />

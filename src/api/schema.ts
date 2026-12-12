@@ -354,6 +354,7 @@ export interface AppSettingsPublic {
   logo_data_url: string | null;
   accent_color: string;
   default_grid_layout: 1 | 4 | 9 | 16;
+  allowed_device_cidrs: string;
   telegram_enabled: boolean;
   has_telegram_bot_token: boolean;
   telegram_bot_token_masked: string | null;
@@ -369,6 +370,7 @@ export interface UpdateAppSettingsRequest {
   clear_logo?: boolean;
   accent_color?: string;
   default_grid_layout?: 1 | 4 | 9 | 16;
+  allowed_device_cidrs?: string;
   telegram_enabled?: boolean;
   telegram_bot_token?: string;
   clear_telegram_bot_token?: boolean;

@@ -238,7 +238,8 @@ pub async fn probe_device_connection(
     let rtsp_port_u16 = u16::try_from(payload.rtsp_port.unwrap_or(554))
         .map_err(|_| AppError::BadRequest("Port RTSP tidak valid".to_string()))?;
 
-    validate_device_host(&payload.host, port_u16, &state.allowed_cidrs).await?;
+    let allowed_cidrs = state.allowed_cidrs.read().await.clone();
+    validate_device_host(&payload.host, port_u16, &allowed_cidrs).await?;
 
     let creds = DeviceCredentials {
         host: payload.host.trim().to_string(),
@@ -287,7 +288,8 @@ pub async fn probe_snapshot(
     let rtsp_port_u16 = u16::try_from(payload.rtsp_port.unwrap_or(554))
         .map_err(|_| AppError::BadRequest("Port RTSP tidak valid".to_string()))?;
 
-    validate_device_host(&payload.host, port_u16, &state.allowed_cidrs).await?;
+    let allowed_cidrs = state.allowed_cidrs.read().await.clone();
+    validate_device_host(&payload.host, port_u16, &allowed_cidrs).await?;
 
     let creds = DeviceCredentials {
         host: payload.host.trim().to_string(),
@@ -329,7 +331,8 @@ pub async fn wizard_save_device(
     let host = payload.host.trim();
     let port_u16 = u16::try_from(payload.port)
         .map_err(|_| AppError::BadRequest("Port tidak valid".to_string()))?;
-    validate_device_host(host, port_u16, &state.allowed_cidrs).await?;
+    let allowed_cidrs = state.allowed_cidrs.read().await.clone();
+    validate_device_host(host, port_u16, &allowed_cidrs).await?;
 
     let encrypted_pw =
         encrypt_device_secret(&state.device_key, &payload.password).map_err(AppError::Internal)?;

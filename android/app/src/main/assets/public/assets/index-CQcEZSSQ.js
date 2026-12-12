@@ -20330,6 +20330,16 @@ var ShieldCheck = createLucideIcon("shield-check", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Shield = createLucideIcon("shield", [["path", {
+	d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+	key: "oel41y"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Square = createLucideIcon("square", [["rect", {
 	width: "18",
 	height: "18",
@@ -30799,6 +30809,7 @@ function ProbeSnapshotThumb({ host, port, rtspPort, protocol, username, password
 }
 function AddDeviceWizardDialog({ open, onOpenChange }) {
 	const queryClient = useQueryClient();
+	const isAdmin = useAuthStore((s) => s.user?.role === "admin");
 	const [step, setStep] = (0, import_react.useState)(1);
 	const [cidr, setCidr] = (0, import_react.useState)("192.168.1.0/24");
 	const [discovered, setDiscovered] = (0, import_react.useState)([]);
@@ -30910,6 +30921,25 @@ function AddDeviceWizardDialog({ open, onOpenChange }) {
 			setWizardError(msg);
 		}
 	});
+	const whitelistMutation = useMutation({
+		mutationFn: async (entry) => {
+			const existingTokens = (await apiClient.getSettings()).allowed_device_cidrs.split(",").map((s) => s.trim()).filter(Boolean);
+			if (!existingTokens.includes(entry)) existingTokens.push(entry);
+			return apiClient.updateSettings({ allowed_device_cidrs: existingTokens.join(",") });
+		},
+		onSuccess: (updated, entry) => {
+			queryClient.setQueryData(["admin-settings"], updated);
+			setWizardError(null);
+			toast.success(`Rentang ${entry} ditambahkan ke whitelist jaringan. Menguji ulang koneksi...`);
+			probeMutation.mutate();
+		},
+		onError: (err) => {
+			toast.error(err instanceof Error ? err.message : "Gagal memperbarui whitelist jaringan");
+		}
+	});
+	const blockedIpMatch = wizardError?.match(/\bIP\s+([0-9a-fA-F:.]+)\s+berada di luar/i);
+	const isCidrBlockedError = Boolean(wizardError && (wizardError.includes("ALLOWED_DEVICE_CIDRS") || wizardError.includes("di luar rentang jaringan CCTV")));
+	const suggestedCidrEntry = blockedIpMatch?.[1] ? blockedIpMatch[1].includes(":") ? `${blockedIpMatch[1]}/128` : `${blockedIpMatch[1]}/32` : null;
 	const applyDiscovered = (dev) => {
 		setHost(dev.host);
 		setPort(dev.port);
@@ -30935,10 +30965,33 @@ function AddDeviceWizardDialog({ open, onOpenChange }) {
 					" ",
 					step === 1 ? "Temukan perangkat di jaringan atau masukkan alamat LAN & kredensial" : "Verifikasi perangkat, beri nama channel terdeteksi, lalu simpan"
 				] })] }),
-				wizardError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				wizardError && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					role: "alert",
-					className: "mb-4 rounded-md border border-red-900/60 bg-red-950/40 px-3.5 py-2.5 text-sm text-red-300",
-					children: wizardError
+					className: "mb-4 rounded-md border border-red-900/60 bg-red-950/40 px-3.5 py-3 text-sm text-red-300 space-y-2.5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-start gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldAlert, { className: "h-4 w-4 shrink-0 mt-0.5 text-red-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: wizardError })]
+					}), isCidrBlockedError && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "pt-1 border-t border-red-900/40 flex flex-wrap items-center justify-between gap-2 text-xs text-red-200/90",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isAdmin ? "Secara default hanya IP LAN privat yang diizinkan. Tambahkan IP publik/VPN ini ke whitelist:" : "Hubungi Administrator untuk mengizinkan IP/subnet ini di Pengaturan Aplikasi." }), isAdmin && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center gap-2",
+							children: [suggestedCidrEntry && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+								type: "button",
+								size: "sm",
+								variant: "secondary",
+								disabled: whitelistMutation.isPending,
+								onClick: () => whitelistMutation.mutate(suggestedCidrEntry),
+								children: whitelistMutation.isPending ? "Menyimpan..." : `Izinkan IP ${suggestedCidrEntry}`
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+								type: "button",
+								size: "sm",
+								variant: "outline",
+								disabled: whitelistMutation.isPending,
+								onClick: () => whitelistMutation.mutate("0.0.0.0/0"),
+								children: "Izinkan Semua IP Publik (0.0.0.0/0)"
+							})]
+						})]
+					})]
 				}),
 				step === 1 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "space-y-6",
@@ -31043,12 +31096,12 @@ function AddDeviceWizardDialog({ open, onOpenChange }) {
 									className: "space-y-1.5",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
 										htmlFor: "wiz-host",
-										children: "IP Address / Host LAN"
+										children: "IP Address / Host DVR/NVR"
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
 										id: "wiz-host",
 										value: host,
 										onChange: (e) => setHost(e.target.value),
-										placeholder: "192.168.1.64",
+										placeholder: "192.168.1.64 atau IP Publik / DDNS",
 										className: "font-mono"
 									})]
 								}),
@@ -39273,6 +39326,7 @@ var deviceFormSchema = object({
 });
 function DeviceFormDialog({ open, onOpenChange, editingDevice }) {
 	const queryClient = useQueryClient();
+	const isAdmin = useAuthStore((s) => s.user?.role === "admin");
 	const [formError, setFormError] = (0, import_react.useState)(null);
 	const form = useForm({
 		resolver: u(deviceFormSchema),
@@ -39348,15 +39402,53 @@ function DeviceFormDialog({ open, onOpenChange, editingDevice }) {
 			setFormError(err instanceof Error ? err.message : "Gagal menyimpan perangkat");
 		}
 	});
+	const whitelistMutation = useMutation({
+		mutationFn: async (entry) => {
+			const existingTokens = (await apiClient.getSettings()).allowed_device_cidrs.split(",").map((s) => s.trim()).filter(Boolean);
+			if (!existingTokens.includes(entry)) existingTokens.push(entry);
+			return apiClient.updateSettings({ allowed_device_cidrs: existingTokens.join(",") });
+		},
+		onSuccess: (updated, entry) => {
+			queryClient.setQueryData(["admin-settings"], updated);
+			setFormError(null);
+			toast.success(`Rentang ${entry} diizinkan. Silakan klik Simpan kembali.`);
+		},
+		onError: (err) => {
+			toast.error(err instanceof Error ? err.message : "Gagal memperbarui whitelist jaringan");
+		}
+	});
+	const blockedIpMatch = formError?.match(/\bIP\s+([0-9a-fA-F:.]+)\s+berada di luar/i);
+	const isCidrBlockedError = Boolean(formError && (formError.includes("ALLOWED_DEVICE_CIDRS") || formError.includes("di luar rentang jaringan CCTV")));
+	const suggestedCidrEntry = blockedIpMatch?.[1] ? blockedIpMatch[1].includes(":") ? `${blockedIpMatch[1]}/128` : `${blockedIpMatch[1]}/32` : null;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dialog, {
 		open,
 		onOpenChange,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogContent, { children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogHeader, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogTitle, { children: editingDevice ? "Edit Perangkat DVR/NVR" : "Tambah DVR / NVR Baru" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogDescription, { children: "Kredensial dienkripsi dengan AES-256-GCM di server dan tidak pernah dikirim ulang ke browser. Hanya host pada subnet LAN yang diizinkan." })] }),
-			formError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogHeader, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogTitle, { children: editingDevice ? "Edit Perangkat DVR/NVR" : "Tambah DVR / NVR Baru" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogDescription, { children: "Kredensial dienkripsi dengan AES-256-GCM di server dan tidak pernah dikirim ulang ke browser. Mendukung IP LAN, VPN, atau IP publik yang diizinkan di Pengaturan." })] }),
+			formError && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				role: "alert",
-				className: "mb-4 rounded-md border border-red-900/60 bg-red-950/40 px-3.5 py-2.5 text-sm text-red-300",
-				children: formError
+				className: "mb-4 rounded-md border border-red-900/60 bg-red-950/40 px-3.5 py-3 text-sm text-red-300 space-y-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-start gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldAlert, { className: "h-4 w-4 shrink-0 mt-0.5 text-red-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: formError })]
+				}), isCidrBlockedError && isAdmin && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "pt-1 border-t border-red-900/40 flex flex-wrap items-center gap-2 text-xs",
+					children: [suggestedCidrEntry && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						type: "button",
+						size: "sm",
+						variant: "secondary",
+						disabled: whitelistMutation.isPending,
+						onClick: () => whitelistMutation.mutate(suggestedCidrEntry),
+						children: whitelistMutation.isPending ? "Menyimpan..." : `Izinkan IP ${suggestedCidrEntry}`
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						type: "button",
+						size: "sm",
+						variant: "outline",
+						disabled: whitelistMutation.isPending,
+						onClick: () => whitelistMutation.mutate("0.0.0.0/0"),
+						children: "Izinkan Semua IP Publik (0.0.0.0/0)"
+					})]
+				})]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 				onSubmit: form.handleSubmit((v) => mutation.mutate(v)),
@@ -39387,11 +39479,11 @@ function DeviceFormDialog({ open, onOpenChange, editingDevice }) {
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
 									htmlFor: "dev-host",
-									children: "IP Address / Host LAN"
+									children: "IP Address / Host DVR/NVR"
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
 									id: "dev-host",
-									placeholder: "192.168.1.64",
+									placeholder: "192.168.1.64 atau IP Publik",
 									className: "font-mono",
 									...form.register("host")
 								}),
@@ -74597,6 +74689,8 @@ function SettingsPage() {
 	const [previewSurface, setPreviewSurface] = (0, import_react.useState)("all");
 	const [accentColor, setAccentColor] = (0, import_react.useState)("#3B82F6");
 	const [defaultGrid, setDefaultGrid] = (0, import_react.useState)(4);
+	const [allowedCidrs, setAllowedCidrs] = (0, import_react.useState)("10.0.0.0/8,172.16.0.0/12,192.168.0.0/16");
+	const [newCidrToken, setNewCidrToken] = (0, import_react.useState)("");
 	const [telegramEnabled, setTelegramEnabled] = (0, import_react.useState)(false);
 	const [telegramBotToken, setTelegramBotToken] = (0, import_react.useState)("");
 	const [clearBotToken, setClearBotToken] = (0, import_react.useState)(false);
@@ -74618,6 +74712,7 @@ function SettingsPage() {
 		setLogoMeta(null);
 		setAccentColor(s.accent_color || "#3B82F6");
 		setDefaultGrid(s.default_grid_layout || 4);
+		setAllowedCidrs(s.allowed_device_cidrs || "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16");
 		setTelegramEnabled(s.telegram_enabled);
 		setTelegramBotToken("");
 		setClearBotToken(false);
@@ -74649,6 +74744,7 @@ function SettingsPage() {
 			...clearLogo ? { clear_logo: true } : logoDataUrl ? { logo_data_url: logoDataUrl } : {},
 			accent_color: validAccent,
 			default_grid_layout: defaultGrid,
+			allowed_device_cidrs: allowedCidrs.trim(),
 			telegram_enabled: telegramEnabled,
 			...clearBotToken ? { clear_telegram_bot_token: true } : telegramBotToken.trim() ? { telegram_bot_token: telegramBotToken.trim() } : {},
 			telegram_chat_id: telegramChatId.trim() || null,
@@ -74748,6 +74844,16 @@ function SettingsPage() {
 	const toggleEvent = (id) => {
 		setNotifyEvents((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]);
 	};
+	const appendCidrToken = (token) => {
+		const clean = token.trim();
+		if (!clean) return;
+		const list = allowedCidrs.split(/[,\n;]+/).map((s) => s.trim()).filter(Boolean);
+		if (!list.includes(clean)) {
+			list.push(clean);
+			setAllowedCidrs(list.join(","));
+		}
+		setNewCidrToken("");
+	};
 	const currentSettings = settingsQuery.data;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-6",
@@ -74780,597 +74886,695 @@ function SettingsPage() {
 			children: "Memuat konfigurasi aplikasi..."
 		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "space-y-6",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-					className: "xl:col-span-7 rounded-lg border border-slate-800 bg-[#11161D] p-6 space-y-5 flex flex-col justify-between",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "space-y-5",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-3 border-b border-slate-800 pb-3",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-2",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Palette, { className: "h-4 w-4 text-blue-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-										className: "text-sm font-semibold text-slate-100",
-										children: "Identitas Aplikasi & Upload Logo Kustom"
-									})]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-xs text-slate-400",
-									children: effectiveLogo ? "Logo Kustom" : "Ikon Bawaan"
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "grid grid-cols-1 sm:grid-cols-2 gap-4",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "space-y-1.5",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: "xl:col-span-7 rounded-lg border border-slate-800 bg-[#11161D] p-6 space-y-5 flex flex-col justify-between",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-3 border-b border-slate-800 pb-3",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center justify-between gap-2",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-											htmlFor: "app-name-input",
-											children: "Nama Aplikasi"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "text-[11px] font-mono tabular-nums text-slate-500",
-											children: [appName.length, "/80"]
+										className: "flex items-center gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Palette, { className: "h-4 w-4 text-blue-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+											className: "text-sm font-semibold text-slate-100",
+											children: "Identitas Aplikasi & Upload Logo Kustom"
 										})]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-										id: "app-name-input",
-										value: appName,
-										maxLength: 80,
-										onChange: (e) => setAppName(e.target.value),
-										placeholder: "Contoh: Command Center CCTV"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-xs text-slate-400",
+										children: effectiveLogo ? "Logo Kustom" : "Ikon Bawaan"
 									})]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "space-y-1.5",
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "grid grid-cols-1 sm:grid-cols-2 gap-4",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center justify-between gap-2",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-											htmlFor: "app-subtitle-input",
-											children: "Subjudul / Tagline Header"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "text-[11px] font-mono tabular-nums text-slate-500",
-											children: [appSubtitle.length, "/160"]
-										})]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-										id: "app-subtitle-input",
-										value: appSubtitle,
-										maxLength: 160,
-										onChange: (e) => setAppSubtitle(e.target.value),
-										placeholder: "Arsitektur Viewer-Only · Rekaman tersimpan di DVR/NVR"
-									})]
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "space-y-3",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, { children: "Upload Logo Kustom" }),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch",
+										className: "space-y-1.5",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "md:col-span-5 rounded-md border border-slate-800 bg-[#0B0F14] p-4 flex flex-col justify-between gap-3",
+											className: "flex items-center justify-between gap-2",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+												htmlFor: "app-name-input",
+												children: "Nama Aplikasi"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "text-[11px] font-mono tabular-nums text-slate-500",
+												children: [appName.length, "/80"]
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+											id: "app-name-input",
+											value: appName,
+											maxLength: 80,
+											onChange: (e) => setAppName(e.target.value),
+											placeholder: "Contoh: Command Center CCTV"
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center justify-between gap-2",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+												htmlFor: "app-subtitle-input",
+												children: "Subjudul / Tagline Header"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "text-[11px] font-mono tabular-nums text-slate-500",
+												children: [appSubtitle.length, "/160"]
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+											id: "app-subtitle-input",
+											value: appSubtitle,
+											maxLength: 160,
+											onChange: (e) => setAppSubtitle(e.target.value),
+											placeholder: "Arsitektur Viewer-Only · Rekaman tersimpan di DVR/NVR"
+										})]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-3",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, { children: "Upload Logo Kustom" }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center gap-3.5",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "h-16 w-16 rounded-md border border-slate-800 bg-[#11161D] flex items-center justify-center shrink-0 overflow-hidden p-1.5",
-													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AppLogo, {
-														logoDataUrl: effectiveLogo,
-														appName: effectiveAppName,
-														accentColor: validAccent,
-														className: effectiveLogo ? "h-full w-full bg-transparent" : "h-8 w-8"
-													})
+												className: "md:col-span-5 rounded-md border border-slate-800 bg-[#0B0F14] p-4 flex flex-col justify-between gap-3",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-3.5",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "h-16 w-16 rounded-md border border-slate-800 bg-[#11161D] flex items-center justify-center shrink-0 overflow-hidden p-1.5",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AppLogo, {
+															logoDataUrl: effectiveLogo,
+															appName: effectiveAppName,
+															accentColor: validAccent,
+															className: effectiveLogo ? "h-full w-full bg-transparent" : "h-8 w-8"
+														})
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "min-w-0 space-y-1",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+															className: "text-xs font-semibold text-slate-100 truncate",
+															children: logoMeta?.name ? logoMeta.name : effectiveLogo ? "Logo Aktif Tersimpan" : "Ikon Standar Perisai"
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+															className: "text-[11px] font-mono tabular-nums text-slate-400",
+															children: logoMeta ? `${formatBytes(logoMeta.sizeBytes)}${logoMeta.dimensions ? ` · ${logoMeta.dimensions}` : ""}` : effectiveLogo ? logoUrlInput ? "Sumber: URL Eksternal" : "Sumber: Berkas terunggah" : "Rekomendasi: rasio 1:1"
+														})]
+													})]
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "min-w-0 space-y-1",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-														className: "text-xs font-semibold text-slate-100 truncate",
-														children: logoMeta?.name ? logoMeta.name : effectiveLogo ? "Logo Aktif Tersimpan" : "Ikon Standar Perisai"
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-														className: "text-[11px] font-mono tabular-nums text-slate-400",
-														children: logoMeta ? `${formatBytes(logoMeta.sizeBytes)}${logoMeta.dimensions ? ` · ${logoMeta.dimensions}` : ""}` : effectiveLogo ? logoUrlInput ? "Sumber: URL Eksternal" : "Sumber: Berkas terunggah" : "Rekomendasi: rasio 1:1"
+													className: "flex items-center gap-2 pt-1 border-t border-slate-800/80",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+														type: "button",
+														onClick: () => fileInputRef.current?.click(),
+														className: "flex-1 inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Pilih File" })]
+													}), effectiveLogo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+														type: "button",
+														onClick: handleResetLogoToDefault,
+														className: "inline-flex items-center justify-center gap-1.5 rounded-md border border-red-900/60 bg-red-950/30 px-2.5 py-1.5 text-xs font-medium text-red-300 hover:bg-red-950/60 transition-colors cursor-pointer whitespace-nowrap",
+														title: "Hapus logo kustom dan kembali ke ikon default",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reset" })]
 													})]
 												})]
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center gap-2 pt-1 border-t border-slate-800/80",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-													type: "button",
-													onClick: () => fileInputRef.current?.click(),
-													className: "flex-1 inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Pilih File" })]
-												}), effectiveLogo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-													type: "button",
-													onClick: handleResetLogoToDefault,
-													className: "inline-flex items-center justify-center gap-1.5 rounded-md border border-red-900/60 bg-red-950/30 px-2.5 py-1.5 text-xs font-medium text-red-300 hover:bg-red-950/60 transition-colors cursor-pointer whitespace-nowrap",
-													title: "Hapus logo kustom dan kembali ke ikon default",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reset" })]
-												})]
-											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											role: "button",
-											tabIndex: 0,
-											onClick: () => fileInputRef.current?.click(),
-											onKeyDown: (e) => {
-												if (e.key === "Enter" || e.key === " ") {
+												role: "button",
+												tabIndex: 0,
+												onClick: () => fileInputRef.current?.click(),
+												onKeyDown: (e) => {
+													if (e.key === "Enter" || e.key === " ") {
+														e.preventDefault();
+														fileInputRef.current?.click();
+													}
+												},
+												onDragOver: (e) => {
 													e.preventDefault();
-													fileInputRef.current?.click();
-												}
-											},
-											onDragOver: (e) => {
-												e.preventDefault();
-												e.stopPropagation();
-												setIsDraggingLogo(true);
-											},
-											onDragLeave: (e) => {
-												e.preventDefault();
-												e.stopPropagation();
-												setIsDraggingLogo(false);
-											},
-											onDrop: handleDropLogo,
-											className: cn("md:col-span-7 rounded-md border border-dashed p-4 flex flex-col items-center justify-center text-center transition-colors cursor-pointer min-h-[132px]", isDraggingLogo ? "bg-blue-950/25 border-blue-400 text-slate-100" : "bg-[#0B0F14] border-slate-700 hover:border-slate-500 text-slate-300"),
-											style: isDraggingLogo ? {
-												borderColor: validAccent,
-												backgroundColor: `${validAccent}18`
-											} : void 0,
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-													ref: fileInputRef,
-													type: "file",
-													accept: "image/png,image/jpeg,image/webp,image/gif,image/svg+xml",
-													onChange: handleFileInputChange,
-													className: "sr-only",
-													"aria-label": "Unggah file logo kustom"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FileImage, { className: "h-6 w-6 text-slate-400 mb-2" }),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-													className: "text-xs font-medium text-slate-200",
-													children: "Tarik & lepas file logo di sini, atau klik untuk memilih"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-													className: "mt-1 text-[11px] text-slate-500",
-													children: [
-														"PNG, JPG, WEBP, GIF, atau SVG bersih ",
-														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-															"aria-hidden": "true",
-															children: "·"
-														}),
-														" ",
-														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-															className: "font-mono tabular-nums",
-															children: "Maks. 480 KB"
-														})
-													]
-												})
-											]
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center gap-2",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image, { className: "h-4 w-4 text-slate-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-											value: logoUrlInput,
-											onChange: (e) => {
-												const val = e.target.value;
-												setLogoUrlInput(val);
-												setLogoMeta(null);
-												if (val.trim()) {
-													setLogoDataUrl(val.trim());
-													setClearLogo(false);
-												} else if (!logoDataUrl || logoDataUrl.startsWith("http")) {
-													setLogoDataUrl(null);
-													setClearLogo(true);
-												}
-											},
-											placeholder: "Atau tempel URL logo eksternal (https://...)",
-											className: "text-xs font-mono"
-										})]
-									})
-								]
-							})
-						]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-800",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "space-y-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, { children: "Warna Aksen Utama" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex flex-wrap items-center gap-2",
-								children: [
-									ACCENT_PRESETS.map((preset) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										title: preset.label,
-										onClick: () => setAccentColor(preset.hex),
-										className: cn("h-7 w-7 rounded-md border transition-transform cursor-pointer", validAccent.toLowerCase() === preset.hex.toLowerCase() ? "border-white scale-110" : "border-slate-700 hover:scale-105"),
-										style: { backgroundColor: preset.hex }
-									}, preset.hex)),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-										className: "h-7 w-7 rounded-md border border-slate-700 overflow-hidden cursor-pointer shrink-0",
-										title: "Pilih warna kustom",
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-											type: "color",
-											value: validAccent,
-											onChange: (e) => setAccentColor(e.target.value.toUpperCase()),
-											className: "h-9 w-9 -m-1 cursor-pointer bg-transparent border-0",
-											"aria-label": "Pemilih warna aksen"
+													e.stopPropagation();
+													setIsDraggingLogo(true);
+												},
+												onDragLeave: (e) => {
+													e.preventDefault();
+													e.stopPropagation();
+													setIsDraggingLogo(false);
+												},
+												onDrop: handleDropLogo,
+												className: cn("md:col-span-7 rounded-md border border-dashed p-4 flex flex-col items-center justify-center text-center transition-colors cursor-pointer min-h-[132px]", isDraggingLogo ? "bg-blue-950/25 border-blue-400 text-slate-100" : "bg-[#0B0F14] border-slate-700 hover:border-slate-500 text-slate-300"),
+												style: isDraggingLogo ? {
+													borderColor: validAccent,
+													backgroundColor: `${validAccent}18`
+												} : void 0,
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														ref: fileInputRef,
+														type: "file",
+														accept: "image/png,image/jpeg,image/webp,image/gif,image/svg+xml",
+														onChange: handleFileInputChange,
+														className: "sr-only",
+														"aria-label": "Unggah file logo kustom"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FileImage, { className: "h-6 w-6 text-slate-400 mb-2" }),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+														className: "text-xs font-medium text-slate-200",
+														children: "Tarik & lepas file logo di sini, atau klik untuk memilih"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+														className: "mt-1 text-[11px] text-slate-500",
+														children: [
+															"PNG, JPG, WEBP, GIF, atau SVG bersih ",
+															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																"aria-hidden": "true",
+																children: "·"
+															}),
+															" ",
+															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																className: "font-mono tabular-nums",
+																children: "Maks. 480 KB"
+															})
+														]
+													})
+												]
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-2",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image, { className: "h-4 w-4 text-slate-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+												value: logoUrlInput,
+												onChange: (e) => {
+													const val = e.target.value;
+													setLogoUrlInput(val);
+													setLogoMeta(null);
+													if (val.trim()) {
+														setLogoDataUrl(val.trim());
+														setClearLogo(false);
+													} else if (!logoDataUrl || logoDataUrl.startsWith("http")) {
+														setLogoDataUrl(null);
+														setClearLogo(true);
+													}
+												},
+												placeholder: "Atau tempel URL logo eksternal (https://...)",
+												className: "text-xs font-mono"
+											})]
 										})
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-										value: accentColor,
-										onChange: (e) => setAccentColor(e.target.value),
-										maxLength: 7,
-										className: "w-24 text-xs font-mono uppercase"
-									})
-								]
-							})]
+									]
+								})
+							]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "space-y-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, { children: "Grid Default Live View" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
-								value: String(defaultGrid),
-								onValueChange: (v) => setDefaultGrid(Number(v)),
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, {}) }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
-										value: "1",
-										children: "1 Kamera (Tunggal)"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
-										value: "4",
-										children: "4 Kamera (2x2)"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
-										value: "9",
-										children: "9 Kamera (3x3)"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
-										value: "16",
-										children: "16 Kamera (4x4)"
-									})
-								] })]
+							className: "grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-800",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, { children: "Warna Aksen Utama" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap items-center gap-2",
+									children: [
+										ACCENT_PRESETS.map((preset) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											title: preset.label,
+											onClick: () => setAccentColor(preset.hex),
+											className: cn("h-7 w-7 rounded-md border transition-transform cursor-pointer", validAccent.toLowerCase() === preset.hex.toLowerCase() ? "border-white scale-110" : "border-slate-700 hover:scale-105"),
+											style: { backgroundColor: preset.hex }
+										}, preset.hex)),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+											className: "h-7 w-7 rounded-md border border-slate-700 overflow-hidden cursor-pointer shrink-0",
+											title: "Pilih warna kustom",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "color",
+												value: validAccent,
+												onChange: (e) => setAccentColor(e.target.value.toUpperCase()),
+												className: "h-9 w-9 -m-1 cursor-pointer bg-transparent border-0",
+												"aria-label": "Pemilih warna aksen"
+											})
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+											value: accentColor,
+											onChange: (e) => setAccentColor(e.target.value),
+											maxLength: 7,
+											className: "w-24 text-xs font-mono uppercase"
+										})
+									]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, { children: "Grid Default Live View" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+									value: String(defaultGrid),
+									onValueChange: (v) => setDefaultGrid(Number(v)),
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, {}) }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+											value: "1",
+											children: "1 Kamera (Tunggal)"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+											value: "4",
+											children: "4 Kamera (2x2)"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+											value: "9",
+											children: "9 Kamera (3x3)"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+											value: "16",
+											children: "16 Kamera (4x4)"
+										})
+									] })]
+								})]
 							})]
 						})]
-					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-					className: "xl:col-span-5 rounded-lg border border-slate-800 bg-[#11161D] p-6 flex flex-col justify-between gap-4",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "space-y-4",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-2",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "h-4 w-4 text-blue-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-										className: "text-sm font-semibold text-slate-100",
-										children: "Pratinjau Langsung"
-									})]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "flex items-center gap-1 rounded-md bg-[#0B0F14] p-0.5 border border-slate-800",
-									children: [
-										{
-											id: "all",
-											label: "Semua"
-										},
-										{
-											id: "console",
-											label: "Konsol"
-										},
-										{
-											id: "login",
-											label: "Login"
-										}
-									].map((tab) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => setPreviewSurface(tab.id),
-										className: cn("px-2.5 py-1 text-[11px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap", previewSurface === tab.id ? "bg-slate-800 text-slate-100" : "text-slate-400 hover:text-slate-200"),
-										children: tab.label
-									}, tab.id))
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "space-y-1.5",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-[11px] font-medium text-slate-400",
-									children: "Tab Browser & Favicon"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "rounded-md border border-slate-800 bg-[#0B0F14] pt-2 px-2",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center gap-2 rounded-t-md border border-b-0 border-slate-800 bg-[#11161D] px-3 py-2 max-w-[300px]",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AppLogo, {
-											logoDataUrl: effectiveLogo,
-											appName: effectiveAppName,
-											accentColor: validAccent,
-											className: effectiveLogo ? "h-4 w-4 bg-transparent" : "h-4 w-4"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "text-xs font-medium text-slate-200 truncate",
-											children: [effectiveAppName, " — Monitoring & Manajemen DVR/NVR"]
-										})]
-									})
-								})]
-							}),
-							previewSurface !== "login" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "space-y-1.5",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-[11px] font-medium text-slate-400",
-									children: "Sidebar & Header Konsol"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "rounded-md border border-slate-800 bg-[#0B0F14] overflow-hidden grid grid-cols-12 min-h-[168px]",
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: "xl:col-span-5 rounded-lg border border-slate-800 bg-[#11161D] p-6 flex flex-col justify-between gap-4",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-4",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "col-span-5 bg-[#11161D] border-r border-slate-800/80 flex flex-col",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "h-11 px-3 border-b border-slate-800/80 flex items-center gap-2 min-w-0",
+										className: "flex items-center gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "h-4 w-4 text-blue-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+											className: "text-sm font-semibold text-slate-100",
+											children: "Pratinjau Langsung"
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "flex items-center gap-1 rounded-md bg-[#0B0F14] p-0.5 border border-slate-800",
+										children: [
+											{
+												id: "all",
+												label: "Semua"
+											},
+											{
+												id: "console",
+												label: "Konsol"
+											},
+											{
+												id: "login",
+												label: "Login"
+											}
+										].map((tab) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => setPreviewSurface(tab.id),
+											className: cn("px-2.5 py-1 text-[11px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap", previewSurface === tab.id ? "bg-slate-800 text-slate-100" : "text-slate-400 hover:text-slate-200"),
+											children: tab.label
+										}, tab.id))
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[11px] font-medium text-slate-400",
+										children: "Tab Browser & Favicon"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "rounded-md border border-slate-800 bg-[#0B0F14] pt-2 px-2",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-2 rounded-t-md border border-b-0 border-slate-800 bg-[#11161D] px-3 py-2 max-w-[300px]",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AppLogo, {
 												logoDataUrl: effectiveLogo,
 												appName: effectiveAppName,
 												accentColor: validAccent,
-												className: effectiveLogo ? "h-6 w-6 bg-transparent" : "h-4 w-4"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "text-xs font-bold text-slate-100 truncate",
-												children: effectiveAppName
+												className: effectiveLogo ? "h-4 w-4 bg-transparent" : "h-4 w-4"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "text-xs font-medium text-slate-200 truncate",
+												children: [effectiveAppName, " — Monitoring & Manajemen DVR/NVR"]
 											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "p-2 space-y-1 text-[11px]",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center gap-2 px-2 py-1.5 rounded text-slate-400",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(HardDrive, { className: "h-3 w-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "truncate",
-														children: "Perangkat DVR/NVR"
-													})]
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center gap-2 px-2 py-1.5 rounded font-medium",
-													style: {
-														backgroundColor: `${validAccent}22`,
-														color: validAccent
-													},
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "h-3 w-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-														className: "truncate",
-														children: [
-															"Live View (",
-															defaultGrid,
-															"ch)"
-														]
-													})]
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center gap-2 px-2 py-1.5 rounded text-slate-400",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Activity, { className: "h-3 w-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "truncate",
-														children: "Monitoring"
-													})]
-												})
-											]
-										})]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "col-span-7 flex flex-col",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "h-11 px-3 border-b border-slate-800/80 flex items-center justify-between gap-2 bg-[#0B0F14]",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center gap-1 text-[11px] min-w-0",
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "text-slate-500 truncate max-w-[75px]",
-														children: effectiveAppName
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "text-slate-600",
-														"aria-hidden": "true",
-														children: "/"
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "font-semibold text-slate-200 truncate",
-														children: "Live View"
-													})
-												]
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Globe, { className: "h-3 w-3 text-slate-500 shrink-0" })]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "p-3 flex-1 flex flex-col justify-between gap-2",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-												className: "text-[11px] text-slate-400 line-clamp-2 leading-relaxed",
-												children: effectiveSubtitle
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: "grid grid-cols-2 gap-1.5",
-												children: Array.from({ length: Math.min(4, defaultGrid) }).map((_, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "h-8 rounded border border-slate-800 bg-[#11161D] flex items-center justify-between px-2 text-[10px] font-mono tabular-nums text-slate-500",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["CAM-0", idx + 1] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "LIVE" })]
-												}, idx))
-											})]
-										})]
+										})
 									})]
-								})]
-							}),
-							previewSurface !== "console" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "space-y-1.5",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-[11px] font-medium text-slate-400",
-									children: "Tampilan Halaman Login"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "rounded-md border border-slate-800 bg-[#0B0F14] p-4 flex items-center justify-center",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "w-full max-w-[270px] rounded-md border border-slate-800 bg-[#11161D] p-3.5 space-y-3",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center gap-2.5",
+								}),
+								previewSurface !== "login" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[11px] font-medium text-slate-400",
+										children: "Sidebar & Header Konsol"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "rounded-md border border-slate-800 bg-[#0B0F14] overflow-hidden grid grid-cols-12 min-h-[168px]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "col-span-5 bg-[#11161D] border-r border-slate-800/80 flex flex-col",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "h-11 px-3 border-b border-slate-800/80 flex items-center gap-2 min-w-0",
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AppLogo, {
 													logoDataUrl: effectiveLogo,
 													appName: effectiveAppName,
 													accentColor: validAccent,
-													className: effectiveLogo ? "h-8 w-8 bg-transparent" : "h-6 w-6"
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "min-w-0",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-														className: "text-xs font-bold text-slate-100 truncate",
-														children: effectiveAppName
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-														className: "text-[10px] text-slate-400 truncate",
-														children: "Masuk ke konsol monitoring"
+													className: effectiveLogo ? "h-6 w-6 bg-transparent" : "h-4 w-4"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-xs font-bold text-slate-100 truncate",
+													children: effectiveAppName
+												})]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "p-2 space-y-1 text-[11px]",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center gap-2 px-2 py-1.5 rounded text-slate-400",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(HardDrive, { className: "h-3 w-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "truncate",
+															children: "Perangkat DVR/NVR"
+														})]
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center gap-2 px-2 py-1.5 rounded font-medium",
+														style: {
+															backgroundColor: `${validAccent}22`,
+															color: validAccent
+														},
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "h-3 w-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+															className: "truncate",
+															children: [
+																"Live View (",
+																defaultGrid,
+																"ch)"
+															]
+														})]
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center gap-2 px-2 py-1.5 rounded text-slate-400",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Activity, { className: "h-3 w-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "truncate",
+															children: "Monitoring"
+														})]
+													})
+												]
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "col-span-7 flex flex-col",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "h-11 px-3 border-b border-slate-800/80 flex items-center justify-between gap-2 bg-[#0B0F14]",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-1 text-[11px] min-w-0",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "text-slate-500 truncate max-w-[75px]",
+															children: effectiveAppName
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "text-slate-600",
+															"aria-hidden": "true",
+															children: "/"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "font-semibold text-slate-200 truncate",
+															children: "Live View"
+														})
+													]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Globe, { className: "h-3 w-3 text-slate-500 shrink-0" })]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "p-3 flex-1 flex flex-col justify-between gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+													className: "text-[11px] text-slate-400 line-clamp-2 leading-relaxed",
+													children: effectiveSubtitle
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "grid grid-cols-2 gap-1.5",
+													children: Array.from({ length: Math.min(4, defaultGrid) }).map((_, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "h-8 rounded border border-slate-800 bg-[#11161D] flex items-center justify-between px-2 text-[10px] font-mono tabular-nums text-slate-500",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["CAM-0", idx + 1] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "LIVE" })]
+													}, idx))
+												})]
+											})]
+										})]
+									})]
+								}),
+								previewSurface !== "console" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[11px] font-medium text-slate-400",
+										children: "Tampilan Halaman Login"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "rounded-md border border-slate-800 bg-[#0B0F14] p-4 flex items-center justify-center",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "w-full max-w-[270px] rounded-md border border-slate-800 bg-[#11161D] p-3.5 space-y-3",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-2.5",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AppLogo, {
+														logoDataUrl: effectiveLogo,
+														appName: effectiveAppName,
+														accentColor: validAccent,
+														className: effectiveLogo ? "h-8 w-8 bg-transparent" : "h-6 w-6"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "min-w-0",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+															className: "text-xs font-bold text-slate-100 truncate",
+															children: effectiveAppName
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+															className: "text-[10px] text-slate-400 truncate",
+															children: "Masuk ke konsol monitoring"
+														})]
 													})]
-												})]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "space-y-1.5",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "h-6 rounded border border-slate-800 bg-[#0B0F14] px-2 flex items-center text-[10px] text-slate-500",
-													children: "admin"
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "h-6 rounded border border-slate-800 bg-[#0B0F14] px-2 flex items-center gap-1 text-[10px] text-slate-500",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "h-2.5 w-2.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "••••••••••" })]
-												})]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: "h-7 rounded text-[11px] font-medium text-white flex items-center justify-center",
-												style: { backgroundColor: validAccent },
-												children: "Masuk"
-											})
-										]
-									})
-								})]
-							})
-						]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "border-t border-slate-800 pt-3 text-[11px] text-slate-400 flex items-center justify-between gap-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: hasPendingBrandingChanges ? "Draft berubah — klik \"Simpan Pengaturan\" untuk menerapkan." : "Pratinjau sesuai dengan konfigurasi aktif di server." }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "font-mono tabular-nums text-slate-500 shrink-0",
-							children: validAccent.toUpperCase()
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "space-y-1.5",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "h-6 rounded border border-slate-800 bg-[#0B0F14] px-2 flex items-center text-[10px] text-slate-500",
+														children: "admin"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "h-6 rounded border border-slate-800 bg-[#0B0F14] px-2 flex items-center gap-1 text-[10px] text-slate-500",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "h-2.5 w-2.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "••••••••••" })]
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "h-7 rounded text-[11px] font-medium text-white flex items-center justify-center",
+													style: { backgroundColor: validAccent },
+													children: "Masuk"
+												})
+											]
+										})
+									})]
+								})
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "border-t border-slate-800 pt-3 text-[11px] text-slate-400 flex items-center justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: hasPendingBrandingChanges ? "Draft berubah — klik \"Simpan Pengaturan\" untuk menerapkan." : "Pratinjau sesuai dengan konfigurasi aktif di server." }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "font-mono tabular-nums text-slate-500 shrink-0",
+								children: validAccent.toUpperCase()
+							})]
 						})]
 					})]
-				})]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-				className: "rounded-lg border border-slate-800 bg-[#11161D] p-6 space-y-5",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, { className: "h-4 w-4 text-blue-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-							className: "text-sm font-semibold text-slate-100",
-							children: "Integrasi Bot Telegram (Notifikasi Realtime)"
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-						className: "inline-flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-							type: "checkbox",
-							checked: telegramEnabled,
-							onChange: (e) => setTelegramEnabled(e.target.checked),
-							className: "h-4 w-4 rounded border-slate-700 bg-slate-900 text-blue-600"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Aktifkan Bot" })]
-					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "grid grid-cols-1 lg:grid-cols-2 gap-6",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "space-y-4",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "rounded-md border border-slate-800/80 bg-[#0B0F14] px-3.5 py-2.5 text-xs text-slate-400 space-y-1",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
-										"1. Buat bot di Telegram melalui",
-										" ",
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-mono text-slate-200",
-											children: "@BotFather"
-										}),
-										" untuk memperoleh Bot Token."
-									] }),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
-										"2. Tambahkan bot ke grup monitoring atau kirim pesan ke bot, lalu masukkan",
-										" ",
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-mono text-slate-200",
-											children: "Chat ID"
-										}),
-										" (mis.",
-										" ",
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-mono text-slate-300",
-											children: "-1001234567890"
-										}),
-										")."
-									] }),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-										className: "text-slate-500",
-										children: "Bot Token dienkripsi AES-256-GCM di server dan tidak pernah dikirim kembali ke browser."
-									})
-								]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "space-y-1.5",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center justify-between gap-2",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-										htmlFor: "tg-token-input",
-										children: "Bot Token Telegram"
-									}), currentSettings?.has_telegram_bot_token && !clearBotToken && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-3 w-3" }),
-											"Tersimpan (",
-											currentSettings.telegram_bot_token_masked,
-											")"
-										]
-									})]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-2",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-										id: "tg-token-input",
-										type: "password",
-										value: telegramBotToken,
-										onChange: (e) => {
-											setTelegramBotToken(e.target.value);
-											if (e.target.value.trim()) setClearBotToken(false);
-										},
-										placeholder: currentSettings?.has_telegram_bot_token && !clearBotToken ? "Biarkan kosong untuk mempertahankan token tersimpan" : "123456789:ABCdef...",
-										className: "font-mono text-xs"
-									}), currentSettings?.has_telegram_bot_token && !clearBotToken && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-										type: "button",
-										variant: "secondary",
-										onClick: () => {
-											setClearBotToken(true);
-											setTelegramBotToken("");
-										},
-										className: "shrink-0 text-xs",
-										children: "Hapus Token"
-									})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+					className: "rounded-lg border border-slate-800 bg-[#11161D] p-6 space-y-4",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "h-4 w-4 text-blue-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									className: "text-sm font-semibold text-slate-100",
+									children: "Keamanan Jaringan & Whitelist IP DVR/NVR (SSRF Guard)"
 								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "space-y-1.5",
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-wrap items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+									type: "button",
+									size: "sm",
+									variant: "outline",
+									onClick: () => setAllowedCidrs("10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"),
+									children: "LAN Privat Saja"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+									type: "button",
+									size: "sm",
+									variant: "secondary",
+									onClick: () => appendCidrToken("0.0.0.0/0"),
+									children: "Izinkan IP Publik WAN (0.0.0.0/0)"
+								})]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "grid grid-cols-1 lg:grid-cols-12 gap-4 items-end",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "lg:col-span-7 space-y-1.5",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-									htmlFor: "tg-chat-input",
-									children: "Chat ID / Group ID Tujuan"
+									htmlFor: "allowed-cidrs-input",
+									children: "Daftar CIDR / IP Perangkat Diizinkan (pisahkan dengan koma)"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-									id: "tg-chat-input",
-									value: telegramChatId,
-									onChange: (e) => setTelegramChatId(e.target.value),
-									placeholder: "-1001234567890 atau 987654321",
+									id: "allowed-cidrs-input",
+									value: allowedCidrs,
+									onChange: (e) => setAllowedCidrs(e.target.value),
+									placeholder: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,103.140.131.161/32",
 									className: "font-mono text-xs"
 								})]
-							})
-						]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex flex-col justify-between gap-4",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "space-y-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, { children: "Jenis Event yang Dikirim ke Telegram" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "grid grid-cols-1 sm:grid-cols-2 gap-2",
-								children: EVENT_OPTIONS.map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-									className: "flex items-center gap-2.5 rounded-md border border-slate-800 bg-[#0B0F14] px-3 py-2 text-xs text-slate-200 cursor-pointer hover:border-slate-700",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-										type: "checkbox",
-										checked: notifyEvents.includes(opt.id),
-										onChange: () => toggleEvent(opt.id),
-										className: "h-3.5 w-3.5 rounded border-slate-700 bg-slate-900 text-blue-600"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: opt.label })]
-								}, opt.id))
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "lg:col-span-5 flex items-end gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex-1 space-y-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+										htmlFor: "quick-add-cidr",
+										children: "Tambah IP Publik / Subnet Spesifik"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+										id: "quick-add-cidr",
+										value: newCidrToken,
+										onChange: (e) => setNewCidrToken(e.target.value),
+										placeholder: "Contoh: 103.140.131.161 atau 103.140.131.0/24",
+										className: "font-mono text-xs"
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+									type: "button",
+									variant: "outline",
+									onClick: () => appendCidrToken(newCidrToken),
+									disabled: !newCidrToken.trim(),
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "h-3.5 w-3.5 mr-1" }), "Tambah"]
+								})]
 							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+							className: "text-xs text-slate-400",
+							children: [
+								"Jika DVR/NVR menggunakan IP publik atau port forwarding WAN (misalnya",
+								" ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "font-mono text-slate-200",
+									children: "103.140.131.161"
+								}),
+								"), tambahkan IP tersebut atau aktifkan ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "font-mono text-slate-200",
+									children: "0.0.0.0/0"
+								}),
+								" ",
+								"lalu klik Simpan Pengaturan. Alamat loopback (",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "font-mono",
+									children: "127.0.0.1"
+								}),
+								") dan metadata cloud (",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "font-mono",
+									children: "169.254.169.254"
+								}),
+								") tetap diblokir permanen."
+							]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+					className: "rounded-lg border border-slate-800 bg-[#11161D] p-6 space-y-5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, { className: "h-4 w-4 text-blue-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-sm font-semibold text-slate-100",
+								children: "Integrasi Bot Telegram (Notifikasi Realtime)"
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+							className: "inline-flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "checkbox",
+								checked: telegramEnabled,
+								onChange: (e) => setTelegramEnabled(e.target.checked),
+								className: "h-4 w-4 rounded border-slate-700 bg-slate-900 text-blue-600"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Aktifkan Bot" })]
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-1 lg:grid-cols-2 gap-6",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-4",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "rounded-md border border-slate-800/80 bg-[#0B0F14] px-3.5 py-2.5 text-xs text-slate-400 space-y-1",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+											"1. Buat bot di Telegram melalui",
+											" ",
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "font-mono text-slate-200",
+												children: "@BotFather"
+											}),
+											" untuk memperoleh Bot Token."
+										] }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+											"2. Tambahkan bot ke grup monitoring atau kirim pesan ke bot, lalu masukkan",
+											" ",
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "font-mono text-slate-200",
+												children: "Chat ID"
+											}),
+											" (mis.",
+											" ",
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "font-mono text-slate-300",
+												children: "-1001234567890"
+											}),
+											")."
+										] }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-slate-500",
+											children: "Bot Token dienkripsi AES-256-GCM di server dan tidak pernah dikirim kembali ke browser."
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+											htmlFor: "tg-token-input",
+											children: "Bot Token Telegram"
+										}), currentSettings?.has_telegram_bot_token && !clearBotToken && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-3 w-3" }),
+												"Tersimpan (",
+												currentSettings.telegram_bot_token_masked,
+												")"
+											]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+											id: "tg-token-input",
+											type: "password",
+											value: telegramBotToken,
+											onChange: (e) => {
+												setTelegramBotToken(e.target.value);
+												if (e.target.value.trim()) setClearBotToken(false);
+											},
+											placeholder: currentSettings?.has_telegram_bot_token && !clearBotToken ? "Biarkan kosong untuk mempertahankan token tersimpan" : "123456789:ABCdef...",
+											className: "font-mono text-xs"
+										}), currentSettings?.has_telegram_bot_token && !clearBotToken && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+											type: "button",
+											variant: "secondary",
+											onClick: () => {
+												setClearBotToken(true);
+												setTelegramBotToken("");
+											},
+											className: "shrink-0 text-xs",
+											children: "Hapus Token"
+										})]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+										htmlFor: "tg-chat-input",
+										children: "Chat ID / Group ID Tujuan"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+										id: "tg-chat-input",
+										value: telegramChatId,
+										onChange: (e) => setTelegramChatId(e.target.value),
+										placeholder: "-1001234567890 atau 987654321",
+										className: "font-mono text-xs"
+									})]
+								})
+							]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "pt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
-								type: "button",
-								variant: "secondary",
-								disabled: testTelegramMutation.isPending,
-								onClick: () => testTelegramMutation.mutate(),
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, { className: "h-3.5 w-3.5 mr-2" }), testTelegramMutation.isPending ? "Mengirim Uji..." : "Kirim Pesan Uji Telegram"]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "text-[11px] text-slate-500",
-								children: "Klik Simpan Pengaturan agar perubahan aktif permanen."
+							className: "flex flex-col justify-between gap-4",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, { children: "Jenis Event yang Dikirim ke Telegram" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-1 sm:grid-cols-2 gap-2",
+									children: EVENT_OPTIONS.map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+										className: "flex items-center gap-2.5 rounded-md border border-slate-800 bg-[#0B0F14] px-3 py-2 text-xs text-slate-200 cursor-pointer hover:border-slate-700",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "checkbox",
+											checked: notifyEvents.includes(opt.id),
+											onChange: () => toggleEvent(opt.id),
+											className: "h-3.5 w-3.5 rounded border-slate-700 bg-slate-900 text-blue-600"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: opt.label })]
+									}, opt.id))
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+									type: "button",
+									variant: "secondary",
+									disabled: testTelegramMutation.isPending,
+									onClick: () => testTelegramMutation.mutate(),
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, { className: "h-3.5 w-3.5 mr-2" }), testTelegramMutation.isPending ? "Mengirim Uji..." : "Kirim Pesan Uji Telegram"]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[11px] text-slate-500",
+									children: "Klik Simpan Pengaturan agar perubahan aktif permanen."
+								})]
 							})]
 						})]
 					})]
-				})]
-			})]
+				})
+			]
 		})]
 	});
 }

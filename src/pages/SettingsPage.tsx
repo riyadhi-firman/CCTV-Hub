@@ -12,10 +12,12 @@ import {
   Image as ImageIcon,
   Lock,
   Palette,
+  Plus,
   RotateCcw,
   Save,
   Send,
   Settings,
+  Shield,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -110,6 +112,10 @@ export function SettingsPage() {
 
   const [accentColor, setAccentColor] = useState('#3B82F6');
   const [defaultGrid, setDefaultGrid] = useState<1 | 4 | 9 | 16>(4);
+  const [allowedCidrs, setAllowedCidrs] = useState(
+    '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16',
+  );
+  const [newCidrToken, setNewCidrToken] = useState('');
 
   const [telegramEnabled, setTelegramEnabled] = useState(false);
   const [telegramBotToken, setTelegramBotToken] = useState('');
@@ -135,6 +141,9 @@ export function SettingsPage() {
     setLogoMeta(null);
     setAccentColor(s.accent_color || '#3B82F6');
     setDefaultGrid(s.default_grid_layout || 4);
+    setAllowedCidrs(
+      s.allowed_device_cidrs || '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16',
+    );
     setTelegramEnabled(s.telegram_enabled);
     setTelegramBotToken('');
     setClearBotToken(false);
@@ -176,6 +185,7 @@ export function SettingsPage() {
             : {}),
         accent_color: validAccent,
         default_grid_layout: defaultGrid,
+        allowed_device_cidrs: allowedCidrs.trim(),
         telegram_enabled: telegramEnabled,
         ...(clearBotToken
           ? { clear_telegram_bot_token: true }
@@ -298,6 +308,20 @@ export function SettingsPage() {
     setNotifyEvents((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
+  };
+
+  const appendCidrToken = (token: string) => {
+    const clean = token.trim();
+    if (!clean) return;
+    const list = allowedCidrs
+      .split(/[,\n;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!list.includes(clean)) {
+      list.push(clean);
+      setAllowedCidrs(list.join(','));
+    }
+    setNewCidrToken('');
   };
 
   const currentSettings = settingsQuery.data;
@@ -791,7 +815,85 @@ export function SettingsPage() {
             </section>
           </div>
 
-          {/* Row 2: Telegram Bot Integration */}
+          {/* Row 2: Network Security Whitelist (ALLOWED_DEVICE_CIDRS) */}
+          <section className="rounded-lg border border-slate-800 bg-[#11161D] p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Shield className="h-4 w-4 text-blue-400" />
+                <h3 className="text-sm font-semibold text-slate-100">
+                  Keamanan Jaringan &amp; Whitelist IP DVR/NVR (SSRF Guard)
+                </h3>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setAllowedCidrs('10.0.0.0/8,172.16.0.0/12,192.168.0.0/16')
+                  }
+                >
+                  LAN Privat Saja
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => appendCidrToken('0.0.0.0/0')}
+                >
+                  Izinkan IP Publik WAN (0.0.0.0/0)
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+              <div className="lg:col-span-7 space-y-1.5">
+                <Label htmlFor="allowed-cidrs-input">
+                  Daftar CIDR / IP Perangkat Diizinkan (pisahkan dengan koma)
+                </Label>
+                <Input
+                  id="allowed-cidrs-input"
+                  value={allowedCidrs}
+                  onChange={(e) => setAllowedCidrs(e.target.value)}
+                  placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,103.140.131.161/32"
+                  className="font-mono text-xs"
+                />
+              </div>
+
+              <div className="lg:col-span-5 flex items-end gap-2">
+                <div className="flex-1 space-y-1.5">
+                  <Label htmlFor="quick-add-cidr">Tambah IP Publik / Subnet Spesifik</Label>
+                  <Input
+                    id="quick-add-cidr"
+                    value={newCidrToken}
+                    onChange={(e) => setNewCidrToken(e.target.value)}
+                    placeholder="Contoh: 103.140.131.161 atau 103.140.131.0/24"
+                    className="font-mono text-xs"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => appendCidrToken(newCidrToken)}
+                  disabled={!newCidrToken.trim()}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Tambah
+                </Button>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-400">
+              Jika DVR/NVR menggunakan IP publik atau port forwarding WAN (misalnya{' '}
+              <span className="font-mono text-slate-200">103.140.131.161</span>), tambahkan IP
+              tersebut atau aktifkan <span className="font-mono text-slate-200">0.0.0.0/0</span>{' '}
+              lalu klik Simpan Pengaturan. Alamat loopback (<span className="font-mono">127.0.0.1</span>)
+              dan metadata cloud (<span className="font-mono">169.254.169.254</span>) tetap diblokir permanen.
+            </p>
+          </section>
+
+          {/* Row 3: Telegram Bot Integration */}
           <section className="rounded-lg border border-slate-800 bg-[#11161D] p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2">

@@ -5,10 +5,14 @@ use cctv_hub_backend::{
     db::init_pool,
     events::DeviceEventPublic,
     monitor::spawn_health_monitor_worker,
+    settings::load_effective_allowed_cidrs,
     state::{AppState, LoginRateLimiter},
 };
 use std::{net::SocketAddr, sync::Arc};
-use tokio::{signal, sync::broadcast};
+use tokio::{
+    signal,
+    sync::{broadcast, RwLock},
+};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 #[tokio::main]
@@ -23,9 +27,9 @@ async fn main() -> anyhow::Result<()> {
 
     let config = AppConfig::load().context("Failed to load application configuration")?;
     let device_key = config.decode_encryption_key()?;
-    let allowed_cidrs = config.parsed_allowed_cidrs()?;
 
     let db = init_pool(&config.database_url).await?;
+    let allowed_cidrs = load_effective_allowed_cidrs(&db, &config).await?;
     let (event_tx, _) = broadcast::channel::<DeviceEventPublic>(256);
 
     let state = AppState {
@@ -36,7 +40,7 @@ async fn main() -> anyhow::Result<()> {
         )),
         config: config.clone(),
         device_key,
-        allowed_cidrs,
+        allowed_cidrs: Arc::new(RwLock::new(allowed_cidrs)),
         event_tx,
     };
 

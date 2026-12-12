@@ -149,7 +149,8 @@ pub async fn create_device(
     let host = payload.host.trim();
     let port_u16 = u16::try_from(payload.port)
         .map_err(|_| AppError::BadRequest("Port tidak valid".to_string()))?;
-    validate_device_host(host, port_u16, &state.allowed_cidrs).await?;
+    let allowed_cidrs = state.allowed_cidrs.read().await.clone();
+    validate_device_host(host, port_u16, &allowed_cidrs).await?;
 
     let encrypted_pw =
         encrypt_device_secret(&state.device_key, &payload.password).map_err(AppError::Internal)?;
@@ -251,7 +252,8 @@ pub async fn update_device(
     let next_port = payload.port.unwrap_or(existing.port);
     let port_u16 = u16::try_from(next_port)
         .map_err(|_| AppError::BadRequest("Port tidak valid".to_string()))?;
-    validate_device_host(&next_host, port_u16, &state.allowed_cidrs).await?;
+    let allowed_cidrs = state.allowed_cidrs.read().await.clone();
+    validate_device_host(&next_host, port_u16, &allowed_cidrs).await?;
 
     let next_encrypted_pw = match payload.password.as_deref() {
         Some(raw) => encrypt_device_secret(&state.device_key, raw).map_err(AppError::Internal)?,

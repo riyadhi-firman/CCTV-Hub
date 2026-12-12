@@ -19,7 +19,7 @@ mod sqlite_integration {
         atomic::{AtomicUsize, Ordering},
         Arc,
     };
-    use tokio::sync::broadcast;
+    use tokio::sync::{broadcast, RwLock};
     use tower::ServiceExt;
 
     async fn test_app(allowed_cidrs: &str) -> axum::Router {
@@ -46,7 +46,7 @@ mod sqlite_integration {
         let state = AppState {
             db: pool,
             device_key: cfg.decode_encryption_key().expect("key"),
-            allowed_cidrs: cfg.parsed_allowed_cidrs().expect("cidrs"),
+            allowed_cidrs: Arc::new(RwLock::new(cfg.parsed_allowed_cidrs().expect("cidrs"))),
             login_limiter: Arc::new(LoginRateLimiter::new(5, 60)),
             config: cfg,
             event_tx,

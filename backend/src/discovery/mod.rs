@@ -196,12 +196,13 @@ pub async fn ws_discovery_scan(
         match timeout(remaining, socket.recv_from(&mut buf)).await {
             Ok(Ok((len, peer))) => {
                 let xml = String::from_utf8_lossy(&buf[..len]);
+                let allowed_cidrs = state.allowed_cidrs.read().await.clone();
                 for mut dev in parse_ws_discovery_response(&xml) {
                     if let Ok(ip) = dev.host.parse::<IpAddr>() {
-                        if check_ip_allowed(ip, &state.allowed_cidrs).is_err() {
+                        if check_ip_allowed(ip, &allowed_cidrs).is_err() {
                             continue;
                         }
-                    } else if check_ip_allowed(peer.ip(), &state.allowed_cidrs).is_ok() {
+                    } else if check_ip_allowed(peer.ip(), &allowed_cidrs).is_ok() {
                         dev.host = peer.ip().to_string();
                     } else {
                         continue;
@@ -261,8 +262,9 @@ pub async fn port_range_scan(
         return Err(AppError::BadRequest("Rentang CIDR tidak memiliki host aktif".to_string()));
     }
 
+    let allowed_cidrs = state.allowed_cidrs.read().await.clone();
     for ip in &candidate_hosts {
-        check_ip_allowed(IpAddr::V4(*ip), &state.allowed_cidrs)?;
+        check_ip_allowed(IpAddr::V4(*ip), &allowed_cidrs)?;
     }
 
     let ports: Vec<u16> = payload

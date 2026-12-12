@@ -182,6 +182,69 @@ test('Settings & Telegram Integration: Branding, Encrypted Bot Token, Test Bot, 
     const auditList = await auditRes.json();
     assert.equal(auditList.length, 1);
     assert.equal(auditList[0].action, 'settings.update');
+
+    // 9. Verify allowed_device_cidrs allows whitelisted public IP while still blocking loopback & metadata
+    delete process.env.CCTV_ALLOW_LOOPBACK_FOR_TEST;
+
+    const blockedPublic = await fetch(`${baseUrl}/api/v1/devices`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'BAP RT 01',
+        host: '103.140.131.161',
+        port: 80,
+        rtsp_port: 5554,
+        username: 'admin',
+        password: 'DvrPassword!123',
+      }),
+    });
+    assert.equal(blockedPublic.status, 400);
+
+    const updateCidrsRes = await fetch(`${baseUrl}/api/v1/settings`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        allowed_device_cidrs: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,103.140.131.161',
+      }),
+    });
+    assert.equal(updateCidrsRes.status, 200);
+    const updatedCidrsJson = await updateCidrsRes.json();
+    assert.ok(updatedCidrsJson.allowed_device_cidrs.includes('103.140.131.161/32'));
+
+    const allowedPublic = await fetch(`${baseUrl}/api/v1/devices`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'BAP RT 01',
+        host: '103.140.131.161',
+        port: 80,
+        rtsp_port: 5554,
+        username: 'admin',
+        password: 'DvrPassword!123',
+      }),
+    });
+    assert.equal(allowedPublic.status, 201);
+
+    // Even when 0.0.0.0/0 is enabled, loopback & cloud metadata remain permanently blocked
+    await fetch(`${baseUrl}/api/v1/settings`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ allowed_device_cidrs: '0.0.0.0/0' }),
+    });
+    for (const alwaysBlocked of ['127.0.0.1', '169.254.169.254']) {
+      const resBlocked = await fetch(`${baseUrl}/api/v1/devices`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Blocked Probe',
+          host: alwaysBlocked,
+          port: 80,
+          username: 'admin',
+          password: 'DvrPassword!123',
+        }),
+      });
+      assert.equal(resBlocked.status, 400, `Expected ${alwaysBlocked} to remain blocked`);
+    }
   } finally {
     delete process.env.CCTV_ALLOW_LOOPBACK_FOR_TEST;
     delete process.env.TELEGRAM_API_BASE_URL;
