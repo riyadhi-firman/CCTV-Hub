@@ -230,14 +230,38 @@ pub fn parse_find_recordings_token(xml: &str) -> Result<String, DriverError> {
     let mut current_tag = String::new();
     loop {
         match reader.read_event() {
-            Ok(Event::Start(e)) => current_tag = local_name(e.name().as_ref()),
+            Ok(Event::Start(e)) => {
+                current_tag = local_name(e.name().as_ref());
+                if current_tag.eq_ignore_ascii_case("SearchToken") || current_tag.eq_ignore_ascii_case("Token") {
+                    for attr in e.attributes().flatten() {
+                        if attr.key.as_ref().ends_with(b"token") {
+                            let token = attr
+                                .unescape_value()
+                                .map_err(|err| DriverError::ParseError(err.to_string()))?
+                                .trim()
+                                .to_string();
+                            if !token.is_empty() {
+                                return Ok(token);
+                            }
+                        }
+                    }
+                }
+            }
             Ok(Event::Text(e)) => {
-                if current_tag == "SearchToken" {
+                if current_tag.eq_ignore_ascii_case("SearchToken") || current_tag.eq_ignore_ascii_case("Token") {
                     let token = e
                         .unescape()
                         .map_err(|err| DriverError::ParseError(err.to_string()))?
                         .trim()
                         .to_string();
+                    if !token.is_empty() {
+                        return Ok(token);
+                    }
+                }
+            }
+            Ok(Event::CData(e)) => {
+                if current_tag.eq_ignore_ascii_case("SearchToken") || current_tag.eq_ignore_ascii_case("Token") {
+                    let token = String::from_utf8_lossy(e.as_ref()).trim().to_string();
                     if !token.is_empty() {
                         return Ok(token);
                     }
@@ -870,6 +894,12 @@ mod tests {
         assert_eq!(
             parse_find_recordings_token(find_xml).expect("token"),
             "SearchToken_42"
+        );
+
+        let cdata_xml = r#"<FindRecordingsResponse><SearchToken><![CDATA[SearchToken_43]]></SearchToken></FindRecordingsResponse>"#;
+        assert_eq!(
+            parse_find_recordings_token(cdata_xml).expect("CDATA token"),
+            "SearchToken_43"
         );
 
         let res_xml = r#"<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tse="http://www.onvif.org/ver10/search/wsdl" xmlns:tt="http://www.onvif.org/ver10/schema">

@@ -6,9 +6,23 @@ logDestinations: [stdout]
 api: yes
 apiAddress: :9997
 
+authInternalUsers:
+  - user: cctvhub
+    pass: cctvhub-internal
+    ips: []
+    permissions:
+      - action: api
+        path: ''
+      - action: read
+        path: ''
+      - action: publish
+        path: ''
+
 # WebRTC (WHEP) primary low-latency output
 webrtc: yes
 webrtcAddress: :8889
+webrtcAdditionalHosts:
+  - 103.142.194.81
 
 # HLS fallback output
 hls: yes

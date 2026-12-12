@@ -21,6 +21,7 @@ services:
       - "8888:8888"
       - "8889:8889"
       - "8189:8189/udp"
+      - "9997:9997"
     volumes:
       - ./mediamtx.yml:/mediamtx.yml:ro
 
@@ -42,8 +43,8 @@ services:
       RUST_LOG: ${RUST_LOG:-cctv_hub_backend=info,tower_http=info}
       DATABASE_URL: postgres://${POSTGRES_USER:-cctvhub}:${POSTGRES_PASSWORD:-change_me_db_password}@postgres:5432/${POSTGRES_DB:-cctvhub}
       MEDIAMTX_API_URL: ${MEDIAMTX_API_URL:-http://mediamtx:9997}
-      MEDIAMTX_WHEP_BASE_URL: ${MEDIAMTX_WHEP_BASE_URL:-http://localhost:8889}
-      MEDIAMTX_HLS_BASE_URL: ${MEDIAMTX_HLS_BASE_URL:-http://localhost:8888}
+      MEDIAMTX_WHEP_BASE_URL: ${MEDIAMTX_WHEP_BASE_URL:-http://mediamtx:8889}
+      MEDIAMTX_HLS_BASE_URL: ${MEDIAMTX_HLS_BASE_URL:-http://mediamtx:8888}
     ports:
       - "8080:8080"
 

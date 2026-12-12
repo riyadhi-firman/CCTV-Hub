@@ -9,7 +9,7 @@ use axum::{
     body::Body,
     extract::{Path, State},
     http::{header, HeaderMap, StatusCode},
-    response::Response,
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -113,6 +113,9 @@ pub fn is_hevc_codec(codec: &str) -> bool {
     upper.contains("265") || upper.contains("HEVC")
 }
 
+const MEDIAMTX_RTSP_USER: &str = "cctvhub";
+const MEDIAMTX_RTSP_PASSWORD: &str = "cctvhub-internal";
+
 /// Builds a MediaMTX path configuration guaranteeing:
 /// 1. `record: false` (CCTV Hub never records video)
 /// 2. `sourceOnDemand: true` (single shared RTSP upstream per camera+quality)
@@ -124,11 +127,12 @@ pub fn build_mediamtx_path_config(
     enable_h265_transcode: bool,
     browser_supports_h265: bool,
 ) -> (MediaMtxPathConfig, bool) {
-    let should_transcode = enable_h265_transcode && !browser_supports_h265 && is_hevc_codec(codec);
+    // Camera metadata can report unknown codec; force H.264 when browser lacks HEVC.
+    let should_transcode = enable_h265_transcode && !browser_supports_h265;
 
     if should_transcode {
         let cmd = format!(
-            "ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i \"{upstream_rtsp_with_auth}\" -c:v libx264 -preset ultrafast -tune zerolatency -an -f rtsp rtsp://127.0.0.1:8554/{path_name}"
+            "ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i \"{upstream_rtsp_with_auth}\" -map 0:v:0 -c:v libx264 -preset ultrafast -tune zerolatency -an -f rtsp rtsp://{MEDIAMTX_RTSP_USER}:{MEDIAMTX_RTSP_PASSWORD}@127.0.0.1:8554/{path_name}"
         );
         (
             MediaMtxPathConfig {
@@ -173,12 +177,19 @@ fn validate_safe_path_segment(seg: &str) -> AppResult<()> {
     Ok(())
 }
 
+const MEDIAMTX_USER: &str = "cctvhub";
+const MEDIAMTX_PASSWORD: &str = "cctvhub-internal";
+
 fn build_mediamtx_client() -> AppResult<Client> {
     Client::builder()
         .connect_timeout(Duration::from_secs(4))
         .timeout(Duration::from_secs(10))
         .build()
         .map_err(|e| AppError::Internal(anyhow::anyhow!("Failed to build MediaMTX HTTP client: {e}")))
+}
+
+fn mediamtx_request(request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+    request.basic_auth(MEDIAMTX_USER, Some(MEDIAMTX_PASSWORD))
 }
 
 #[utoipa::path(
@@ -256,15 +267,14 @@ pub async fn start_stream(
     let client = build_mediamtx_client()?;
     let api_base = state.config.mediamtx_api_url.trim_end_matches('/');
     let add_url = format!("{api_base}/v3/config/paths/add/{path_name}");
-    let add_resp = client.post(&add_url).json(&mtx_cfg).send().await;
+    let add_resp = mediamtx_request(client.post(&add_url)).json(&mtx_cfg).send().await;
 
     match add_resp {
         Ok(r) if r.status().is_success() => {}
         Ok(r) if r.status() == reqwest::StatusCode::BAD_REQUEST || r.status() == reqwest::StatusCode::CONFLICT => {
             // Path already exists; patch idempotently so shared viewers reuse the same upstream
             let patch_url = format!("{api_base}/v3/config/paths/patch/{path_name}");
-            let patch_resp = client
-                .patch(&patch_url)
+            let patch_resp = mediamtx_request(client.patch(&patch_url))
                 .json(&mtx_cfg)
                 .send()
                 .await
@@ -314,8 +324,7 @@ pub async fn proxy_whep(
     let whep_base = state.config.mediamtx_whep_base_url.trim_end_matches('/');
     let target = format!("{whep_base}/{path_name}/whep");
 
-    let upstream = client
-        .post(&target)
+    let upstream = mediamtx_request(client.post(&target))
         .header(header::CONTENT_TYPE, "application/sdp")
         .body(body)
         .send()
@@ -353,8 +362,7 @@ pub async fn proxy_hls(
     let hls_base = state.config.mediamtx_hls_base_url.trim_end_matches('/');
     let target = format!("{hls_base}/{path_name}/{file}");
 
-    let upstream = client
-        .get(&target)
+    let upstream = mediamtx_request(client.get(&target))
         .send()
         .await
         .map_err(|_| AppError::BadRequest("MediaMTX HLS endpoint tidak tersedia".to_string()))?;
@@ -423,6 +431,6 @@ mod tests {
         assert!(!cfg.record);
         let cmd = cfg.run_on_demand.expect("ffmpeg command");
         assert!(cmd.contains("libx264"));
-        assert!(cmd.contains("rtsp://127.0.0.1:8554/cam_abcd_ch1_main"));
+        assert!(cmd.contains("rtsp://cctvhub:cctvhub-internal@127.0.0.1:8554/cam_abcd_ch1_main"));
     }
 }

@@ -35,6 +35,10 @@ impl AuthUser {
     pub fn can_manage_devices(&self) -> bool {
         matches!(self.role, UserRole::Admin | UserRole::Operator)
     }
+
+    pub fn can_write(&self) -> bool {
+        matches!(self.role, UserRole::Admin | UserRole::Operator)
+    }
 }
 
 impl FromRequestParts<AppState> for AuthUser {

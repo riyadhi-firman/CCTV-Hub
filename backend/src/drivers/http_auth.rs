@@ -1,6 +1,5 @@
 use crate::drivers::DriverError;
 use base64::Engine as _;
-use md5::{Digest, Md5};
 use reqwest::{header, Client, Response, StatusCode};
 use std::time::Duration;
 use url::Url;
@@ -227,7 +226,5 @@ fn extract_digest_param(header: &str, key: &str) -> Option<String> {
 }
 
 fn md5_hex(input: &str) -> String {
-    let mut hasher = Md5::new();
-    hasher.update(input.as_bytes());
-    hex::encode(hasher.finalize())
+    format!("{:x}", md5::compute(input.as_bytes()))
 }

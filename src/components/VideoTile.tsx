@@ -242,7 +242,7 @@ export function VideoTile({
         session = await apiClient.startStream({
           channel_id: channel.id,
           quality,
-          browser_supports_h265: detectBrowserH265Support(),
+          browser_supports_h265: false,
         });
       } catch (err) {
         if (cancelled) return;

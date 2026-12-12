@@ -50,7 +50,7 @@ pub struct RecordingSegment {
     pub recording_token: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PtzCommand {
     PanLeft,

@@ -151,16 +151,14 @@ pub async fn bootstrap_admin(
 )]
 pub async fn login(
     State(state): State<AppState>,
-    addr: Option<ConnectInfo<SocketAddr>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
     Json(payload): Json<LoginRequest>,
 ) -> AppResult<Json<AuthTokenResponse>> {
     payload
         .validate()
         .map_err(|e| AppError::BadRequest(format!("Validasi gagal: {e}")))?;
 
-    let ip_key = addr
-        .map(|a| a.0.ip().to_string())
-        .unwrap_or_else(|| "unknown".to_string());
+    let ip_key = addr.ip().to_string();
     let username = payload.username.trim().to_lowercase();
     let limiter_key = format!("{ip_key}:{username}");
 
