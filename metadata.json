@@ -1,0 +1,6 @@
+{
+  "name": "CCTV Hub",
+  "description": "Aplikasi web monitoring dan manajemen DVR/NVR terpusat berbasis ONVIF, ISAPI, Dahua, dan RTSP tanpa penyimpanan video permanen.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

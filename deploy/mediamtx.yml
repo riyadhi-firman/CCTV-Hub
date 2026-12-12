@@ -1,0 +1,26 @@
+# MediaMTX configuration for CCTV Hub (no permanent video recording)
+logLevel: info
+logDestinations: [stdout]
+
+# Control API for Rust backend orchestration (M3+)
+api: yes
+apiAddress: :9997
+
+# WebRTC (WHEP) primary low-latency output
+webrtc: yes
+webrtcAddress: :8889
+
+# HLS fallback output
+hls: yes
+hlsAddress: :8888
+hlsVariant: lowLatency
+hlsAllowOrigin: '*'
+
+# RTSP relay (internal only)
+rtsp: yes
+rtspAddress: :8554
+
+# Security: never record video to disk
+paths:
+  all_others:
+    record: no

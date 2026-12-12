@@ -1,0 +1,4 @@
+disallowed-methods = [
+    { path = "std::option::Option::unwrap", reason = "Use explicit error handling instead of unwrap in production code" },
+    { path = "std::result::Result::unwrap", reason = "Use ? or map_err instead of unwrap in production code" },
+]
