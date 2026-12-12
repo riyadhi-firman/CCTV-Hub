@@ -27,6 +27,10 @@ use crate::{
         self, PlaybackSearchRequest, PlaybackSearchResponse, PlaybackSessionResponse,
         RecordingSegmentPublic, StartPlaybackRequest,
     },
+    settings::{
+        self, AppSettingsPublic, PublicBrandingSettings, TelegramTestRequest,
+        TelegramTestResponse, UpdateAppSettingsRequest,
+    },
     streaming::{
         self, LiveChannelItem, StartStreamRequest, StreamQuality, StreamSessionResponse,
     },
@@ -96,6 +100,10 @@ impl Modify for SecurityAddon {
         events::acknowledge_event,
         monitor::trigger_health_check_now,
         monitor::ptz_control_handler,
+        settings::get_public_settings,
+        settings::get_settings,
+        settings::update_settings,
+        settings::test_telegram_handler,
         audit::list_audit_logs,
     ),
     components(schemas(
@@ -140,6 +148,11 @@ impl Modify for SecurityAddon {
         PtzCommand,
         PtzControlRequest,
         PtzControlResponse,
+        PublicBrandingSettings,
+        AppSettingsPublic,
+        UpdateAppSettingsRequest,
+        TelegramTestRequest,
+        TelegramTestResponse,
         AuditLogEntry,
     ))
 )]

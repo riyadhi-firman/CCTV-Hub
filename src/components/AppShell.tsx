@@ -9,13 +9,14 @@ import {
   HardDrive,
   LogOut,
   Menu,
-  ShieldCheck,
+  Settings,
   Users,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, resolveWsUrl } from '@/src/api/client';
 import type { DeviceEventPublic } from '@/src/api/schema';
+import { AppLogo } from '@/src/components/AppLogo';
 import { useAuthStore } from '@/src/store/authStore';
 import { cn } from '@/src/lib/utils';
 
@@ -40,6 +41,17 @@ export function AppShell() {
     enabled: Boolean(accessToken),
     staleTime: 15_000,
   });
+
+  const brandingQuery = useQuery({
+    queryKey: ['public-settings'],
+    queryFn: apiClient.getPublicSettings,
+    staleTime: 60_000,
+  });
+  const appName = brandingQuery.data?.app_name || 'CCTV Hub';
+  const appSubtitle =
+    brandingQuery.data?.app_subtitle || 'Arsitektur Viewer-Only · Rekaman tersimpan di DVR/NVR';
+  const logoDataUrl = brandingQuery.data?.logo_data_url ?? null;
+  const accentColor = brandingQuery.data?.accent_color || '#3B82F6';
 
   useEffect(() => {
     if (!accessToken) return;
@@ -122,20 +134,21 @@ export function AppShell() {
       ? [
           { to: '/users', label: 'Manajemen User', icon: Users },
           { to: '/audit', label: 'Audit Log', icon: FileText },
+          { to: '/settings', label: 'Pengaturan Aplikasi', icon: Settings },
         ]
       : []),
   ];
 
   const activeTitle =
-    navItems.find((item) => location.pathname.startsWith(item.to))?.label ?? 'CCTV Hub';
+    navItems.find((item) => location.pathname.startsWith(item.to))?.label ?? appName;
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#11161D] border-r border-slate-800/80">
       <div className="flex h-16 items-center justify-between px-5 border-b border-slate-800/80">
-        <div className="flex items-center gap-2.5">
-          <ShieldCheck className="h-5 w-5 text-blue-500 shrink-0" />
-          <span className="text-base font-bold tracking-tight text-slate-100 whitespace-nowrap">
-            CCTV Hub
+        <div className="flex items-center gap-2.5 min-w-0">
+          <AppLogo logoDataUrl={logoDataUrl} appName={appName} accentColor={accentColor} />
+          <span className="text-base font-bold tracking-tight text-slate-100 truncate">
+            {appName}
           </span>
         </div>
         <button
@@ -233,7 +246,9 @@ export function AppShell() {
               <Menu className="h-5 w-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-500 hidden sm:inline">CCTV Hub</span>
+              <span className="text-slate-500 hidden sm:inline truncate max-w-[160px]">
+                {appName}
+              </span>
               <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
                 /
               </span>
@@ -241,8 +256,8 @@ export function AppShell() {
             </div>
           </div>
 
-          <div className="text-xs text-slate-400 hidden md:block whitespace-nowrap">
-            Arsitektur Viewer-Only <span aria-hidden="true">·</span> Rekaman tersimpan di DVR/NVR
+          <div className="text-xs text-slate-400 hidden md:block truncate max-w-md">
+            {appSubtitle}
           </div>
         </header>
 

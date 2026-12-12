@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Server, ShieldCheck } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Server } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError, getServerUrl, setServerUrl } from '@/src/api/client';
+import { AppLogo } from '@/src/components/AppLogo';
 import { useAuthStore } from '@/src/store/authStore';
 import { Button, Input, Label } from '@/src/components/ui/primitives';
 
@@ -35,12 +37,22 @@ type BootstrapFormValues = z.infer<typeof bootstrapSchema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const setSession = useAuthStore((s) => s.setSession);
   const accessToken = useAuthStore((s) => s.accessToken);
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showServerConfig, setShowServerConfig] = useState<boolean>(() => Boolean(getServerUrl()));
   const [serverUrlInput, setServerUrlInput] = useState<string>(() => getServerUrl());
+
+  const brandingQuery = useQuery({
+    queryKey: ['public-settings'],
+    queryFn: apiClient.getPublicSettings,
+    staleTime: 60_000,
+  });
+  const appName = brandingQuery.data?.app_name || 'CCTV Hub';
+  const logoDataUrl = brandingQuery.data?.logo_data_url ?? null;
+  const accentColor = brandingQuery.data?.accent_color || '#3B82F6';
 
   const checkBootstrap = useCallback(async () => {
     setNeedsSetup(null);
@@ -87,6 +99,7 @@ export function LoginPage() {
     toast.success(
       saved ? `Alamat server disetel ke ${saved}` : 'Kembali menggunakan server default',
     );
+    void queryClient.invalidateQueries({ queryKey: ['public-settings'] });
     await checkBootstrap();
   };
 
@@ -127,9 +140,16 @@ export function LoginPage() {
       <div className="w-full max-w-md rounded-lg border border-slate-800 bg-[#11161D] p-8">
         <div className="mb-6">
           <div className="flex items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="h-6 w-6 text-blue-500" />
-              <span className="text-xl font-bold tracking-tight text-slate-100">CCTV Hub</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <AppLogo
+                logoDataUrl={logoDataUrl}
+                appName={appName}
+                accentColor={accentColor}
+                className="h-6 w-6"
+              />
+              <span className="text-xl font-bold tracking-tight text-slate-100 truncate">
+                {appName}
+              </span>
             </div>
             <button
               type="button"

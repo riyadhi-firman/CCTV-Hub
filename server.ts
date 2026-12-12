@@ -162,6 +162,19 @@ interface DeviceEventRecord {
   occurred_at: string;
 }
 
+interface AppSettingsRecord {
+  app_name: string;
+  app_subtitle: string;
+  logo_data_url: string | null;
+  accent_color: string;
+  default_grid_layout: 1 | 4 | 9 | 16;
+  telegram_enabled: boolean;
+  telegram_bot_token_enc: string | null;
+  telegram_chat_id: string | null;
+  telegram_notify_events: string[];
+  updated_at: string;
+}
+
 const users = new Map<string, UserRecord>();
 const refreshTokens = new Map<string, RefreshTokenRecord>();
 const devices = new Map<string, DeviceRecord>();
@@ -171,6 +184,92 @@ const wsSubscribers = new Set<WebSocket>();
 const deviceBackoffMap = new Map<string, { failures: number; nextCheckAt: number }>();
 const auditLogs: AuditLogRecord[] = [];
 const loginAttempts = new Map<string, number[]>();
+
+const ALLOWED_TELEGRAM_EVENTS = new Set([
+  'device_offline',
+  'device_online',
+  'video_loss',
+  'motion',
+  'hdd_error',
+]);
+
+const appSettings: AppSettingsRecord = {
+  app_name: 'CCTV Hub',
+  app_subtitle: 'Arsitektur Viewer-Only · Rekaman tersimpan di DVR/NVR',
+  logo_data_url: null,
+  accent_color: '#3B82F6',
+  default_grid_layout: 4,
+  telegram_enabled: false,
+  telegram_bot_token_enc: null,
+  telegram_chat_id: null,
+  telegram_notify_events: ['device_offline', 'device_online', 'video_loss', 'hdd_error'],
+  updated_at: new Date().toISOString(),
+};
+
+export function validateSafeLogoUrl(raw: string): { ok: true; value: string | null } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: null };
+  if (trimmed.length > 700_000) {
+    return { ok: false, error: 'Ukuran logo maksimal 500 KB' };
+  }
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('http://') || lower.startsWith('https://')) {
+    return { ok: true, value: trimmed };
+  }
+  const prefixes = [
+    'data:image/png;base64,',
+    'data:image/jpeg;base64,',
+    'data:image/jpg;base64,',
+    'data:image/webp;base64,',
+    'data:image/gif;base64,',
+    'data:image/svg+xml;base64,',
+  ];
+  if (prefixes.some((p) => lower.startsWith(p))) {
+    if (lower.startsWith('data:image/svg+xml;base64,')) {
+      const b64 = trimmed.slice('data:image/svg+xml;base64,'.length);
+      const decoded = Buffer.from(b64, 'base64').toString('utf8').toLowerCase();
+      if (decoded.includes('<script') || decoded.includes('onload=') || decoded.includes('onerror=')) {
+        return { ok: false, error: 'File SVG tidak boleh mengandung skrip aktif' };
+      }
+    }
+    return { ok: true, value: trimmed };
+  }
+  return { ok: false, error: 'Format logo harus URL http(s) atau gambar PNG/JPG/WEBP/GIF/SVG' };
+}
+
+export function maskBotToken(token: string): string {
+  const t = token.trim();
+  if (t.length <= 8) return '***';
+  return `${t.slice(0, 6)}***${t.slice(-4)}`;
+}
+
+async function sendTelegramMessage(botToken: string, chatId: string, text: string): Promise<void> {
+  const base = (process.env.TELEGRAM_API_BASE_URL || 'https://api.telegram.org').replace(/\/+$/, '');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const resp = await fetch(`${base}/bot${botToken.trim()}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId.trim(),
+        text,
+        disable_web_page_preview: true,
+      }),
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      throw new Error(`Telegram Bot API menolak permintaan (HTTP ${resp.status})`);
+    }
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Timeout saat menghubungi API Telegram');
+    }
+    throw err instanceof Error ? err : new Error('Gagal menghubungi API Telegram');
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function computeBackoffSecs(consecutiveFailures: number, baseSecs = 30): number {
   const shift = Math.min(5, Math.max(0, consecutiveFailures));
@@ -209,6 +308,22 @@ function recordAndBroadcastEvent(
       }
     }
   }
+
+  if (
+    appSettings.telegram_enabled &&
+    appSettings.telegram_bot_token_enc &&
+    appSettings.telegram_chat_id &&
+    appSettings.telegram_notify_events.includes(evt.event_type)
+  ) {
+    try {
+      const botToken = decryptDeviceSecret(appSettings.telegram_bot_token_enc);
+      const text = `[${appSettings.app_name}] ${evt.event_type.toUpperCase()} (${evt.severity.toUpperCase()})\nPerangkat: ${evt.device_name}\nPesan: ${evt.message}\nWaktu: ${evt.occurred_at}`;
+      void sendTelegramMessage(botToken, appSettings.telegram_chat_id, text).catch(() => {});
+    } catch {
+      // ignore token decryption errors during async dispatch
+    }
+  }
+
   return evt;
 }
 
@@ -2009,6 +2124,179 @@ export function createApp() {
     } catch (err) {
       const msg = err instanceof DriverFailure ? err.message : 'Gagal mengirim perintah PTZ ke kamera';
       res.status(400).json({ error: msg, code: 'PTZ_FAILED' });
+    }
+  });
+
+  // =========================================================================
+  // Pengaturan Aplikasi (Branding, Logo, Preferensi Grid & Bot Telegram)
+  // =========================================================================
+  const toAdminSettingsResponse = () => {
+    let masked: string | null = null;
+    if (appSettings.telegram_bot_token_enc) {
+      try {
+        masked = maskBotToken(decryptDeviceSecret(appSettings.telegram_bot_token_enc));
+      } catch {
+        masked = '***';
+      }
+    }
+    return {
+      app_name: appSettings.app_name,
+      app_subtitle: appSettings.app_subtitle,
+      logo_data_url: appSettings.logo_data_url,
+      accent_color: appSettings.accent_color,
+      default_grid_layout: appSettings.default_grid_layout,
+      telegram_enabled: appSettings.telegram_enabled,
+      has_telegram_bot_token: Boolean(appSettings.telegram_bot_token_enc),
+      telegram_bot_token_masked: masked,
+      telegram_chat_id: appSettings.telegram_chat_id,
+      telegram_notify_events: appSettings.telegram_notify_events,
+      updated_at: appSettings.updated_at,
+    };
+  };
+
+  app.get('/api/v1/settings/public', (_req, res) => {
+    res.json({
+      app_name: appSettings.app_name,
+      app_subtitle: appSettings.app_subtitle,
+      logo_data_url: appSettings.logo_data_url,
+      accent_color: appSettings.accent_color,
+      default_grid_layout: appSettings.default_grid_layout,
+    });
+  });
+
+  app.get('/api/v1/settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.authUser?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mengakses pengaturan aplikasi', code: 'FORBIDDEN' });
+      return;
+    }
+    res.json(toAdminSettingsResponse());
+  });
+
+  const updateSettingsSchema = z.object({
+    app_name: z.string().trim().min(1).max(80).optional(),
+    app_subtitle: z.string().trim().max(160).optional(),
+    logo_data_url: z.string().nullable().optional(),
+    clear_logo: z.boolean().optional(),
+    accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    default_grid_layout: z.union([z.literal(1), z.literal(4), z.literal(9), z.literal(16)]).optional(),
+    telegram_enabled: z.boolean().optional(),
+    telegram_bot_token: z.string().max(256).optional(),
+    clear_telegram_bot_token: z.boolean().optional(),
+    telegram_chat_id: z.string().max(64).nullable().optional(),
+    telegram_notify_events: z.array(z.string()).optional(),
+  });
+
+  app.patch('/api/v1/settings', requireAuth, (req: AuthedRequest, res) => {
+    if (req.authUser?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mengubah pengaturan aplikasi', code: 'FORBIDDEN' });
+      return;
+    }
+    const parsed = updateSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Data pengaturan aplikasi tidak valid', code: 'BAD_REQUEST' });
+      return;
+    }
+    const d = parsed.data;
+
+    if (d.clear_logo) {
+      appSettings.logo_data_url = null;
+    } else if (d.logo_data_url !== undefined) {
+      if (d.logo_data_url === null) {
+        appSettings.logo_data_url = null;
+      } else {
+        const logoCheck = validateSafeLogoUrl(d.logo_data_url);
+        if (!logoCheck.ok) {
+          res.status(400).json({ error: logoCheck.error, code: 'INVALID_LOGO' });
+          return;
+        }
+        appSettings.logo_data_url = logoCheck.value;
+      }
+    }
+
+    if (d.app_name !== undefined) appSettings.app_name = d.app_name;
+    if (d.app_subtitle !== undefined) appSettings.app_subtitle = d.app_subtitle;
+    if (d.accent_color !== undefined) appSettings.accent_color = d.accent_color;
+    if (d.default_grid_layout !== undefined) appSettings.default_grid_layout = d.default_grid_layout;
+    if (d.telegram_enabled !== undefined) appSettings.telegram_enabled = d.telegram_enabled;
+
+    if (d.clear_telegram_bot_token) {
+      appSettings.telegram_bot_token_enc = null;
+    } else if (d.telegram_bot_token !== undefined && d.telegram_bot_token.trim().length > 0) {
+      appSettings.telegram_bot_token_enc = encryptDeviceSecret(d.telegram_bot_token.trim());
+    }
+
+    if (d.telegram_chat_id !== undefined) {
+      appSettings.telegram_chat_id = d.telegram_chat_id?.trim() || null;
+    }
+
+    if (d.telegram_notify_events !== undefined) {
+      appSettings.telegram_notify_events = d.telegram_notify_events.filter((e) =>
+        ALLOWED_TELEGRAM_EVENTS.has(e),
+      );
+    }
+
+    appSettings.updated_at = new Date().toISOString();
+
+    recordAudit(
+      req.authUser.id,
+      req.authUser.username,
+      'settings.update',
+      'settings',
+      '1',
+      `Memperbarui pengaturan aplikasi (${appSettings.app_name}, telegram=${appSettings.telegram_enabled})`,
+      req.ip || null,
+    );
+
+    res.json(toAdminSettingsResponse());
+  });
+
+  const telegramTestSchema = z.object({
+    bot_token: z.string().max(256).optional(),
+    chat_id: z.string().max(64).optional(),
+  });
+
+  app.post('/api/v1/settings/telegram/test', requireAuth, async (req: AuthedRequest, res) => {
+    if (req.authUser?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat menguji Bot Telegram', code: 'FORBIDDEN' });
+      return;
+    }
+    const parsed = telegramTestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Parameter uji Telegram tidak valid', code: 'BAD_REQUEST' });
+      return;
+    }
+
+    let token = parsed.data.bot_token?.trim() || '';
+    if (!token && appSettings.telegram_bot_token_enc) {
+      try {
+        token = decryptDeviceSecret(appSettings.telegram_bot_token_enc);
+      } catch {
+        token = '';
+      }
+    }
+    const chatId = parsed.data.chat_id?.trim() || appSettings.telegram_chat_id || '';
+
+    if (!token) {
+      res.status(400).json({ error: 'Bot Token Telegram belum diisi atau tersimpan', code: 'BAD_REQUEST' });
+      return;
+    }
+    if (!chatId) {
+      res.status(400).json({ error: 'Chat ID Telegram belum diisi', code: 'BAD_REQUEST' });
+      return;
+    }
+
+    try {
+      await sendTelegramMessage(
+        token,
+        chatId,
+        `[${appSettings.app_name}] Pesan uji notifikasi Bot Telegram berhasil terhubung.`,
+      );
+      res.json({ ok: true, message: 'Pesan uji berhasil dikirim ke Telegram' });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Gagal mengirim pesan uji ke Telegram',
+        code: 'TELEGRAM_TEST_FAILED',
+      });
     }
   });
 

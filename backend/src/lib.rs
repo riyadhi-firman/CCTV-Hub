@@ -11,6 +11,7 @@ pub mod events;
 pub mod monitor;
 pub mod openapi;
 pub mod playback;
+pub mod settings;
 pub mod ssrf;
 pub mod state;
 pub mod streaming;
@@ -77,6 +78,7 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/events", events::router())
         .nest("/monitor", monitor::monitor_router())
         .nest("/ptz", monitor::ptz_router())
+        .nest("/settings", settings::router())
         .nest("/audit-logs", audit::router());
 
     Router::new()

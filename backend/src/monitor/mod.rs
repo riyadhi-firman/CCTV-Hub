@@ -5,6 +5,7 @@ use crate::{
     drivers::{driver_for_protocol, DeviceCredentials, DriverError, PtzCommand},
     error::{AppError, AppResult},
     events::record_and_broadcast_event,
+    settings::spawn_telegram_event_notification,
     state::AppState,
 };
 use axum::{
@@ -170,7 +171,7 @@ pub async fn run_health_check_pass(
                 .await;
 
                 if dev.status == "offline" || dev.status == "auth_error" {
-                    record_and_broadcast_event(
+                    if let Some(evt) = record_and_broadcast_event(
                         &state.db,
                         &state.event_tx,
                         dev.id,
@@ -180,7 +181,14 @@ pub async fn run_health_check_pass(
                         "info",
                         &format!("Perangkat {} kembali online", dev.name),
                     )
-                    .await;
+                    .await
+                    {
+                        spawn_telegram_event_notification(
+                            state.db.clone(),
+                            state.device_key,
+                            evt,
+                        );
+                    }
                 }
             }
             Err(err) => {
@@ -221,7 +229,7 @@ pub async fn run_health_check_pass(
                 .await;
 
                 if dev.status != new_status {
-                    record_and_broadcast_event(
+                    if let Some(evt) = record_and_broadcast_event(
                         &state.db,
                         &state.event_tx,
                         dev.id,
@@ -231,7 +239,14 @@ pub async fn run_health_check_pass(
                         "critical",
                         &format!("Perangkat {} offline ({err_msg})", dev.name),
                     )
-                    .await;
+                    .await
+                    {
+                        spawn_telegram_event_notification(
+                            state.db.clone(),
+                            state.device_key,
+                            evt,
+                        );
+                    }
                 }
             }
         }

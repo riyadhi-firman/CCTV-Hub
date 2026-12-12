@@ -339,3 +339,49 @@ export interface AuditLogEntry {
   source_ip: string | null;
   created_at: string;
 }
+
+export interface PublicBrandingSettings {
+  app_name: string;
+  app_subtitle: string;
+  logo_data_url: string | null;
+  accent_color: string;
+  default_grid_layout: 1 | 4 | 9 | 16;
+}
+
+export interface AppSettingsPublic {
+  app_name: string;
+  app_subtitle: string;
+  logo_data_url: string | null;
+  accent_color: string;
+  default_grid_layout: 1 | 4 | 9 | 16;
+  telegram_enabled: boolean;
+  has_telegram_bot_token: boolean;
+  telegram_bot_token_masked: string | null;
+  telegram_chat_id: string | null;
+  telegram_notify_events: string[];
+  updated_at: string;
+}
+
+export interface UpdateAppSettingsRequest {
+  app_name?: string;
+  app_subtitle?: string;
+  logo_data_url?: string | null;
+  clear_logo?: boolean;
+  accent_color?: string;
+  default_grid_layout?: 1 | 4 | 9 | 16;
+  telegram_enabled?: boolean;
+  telegram_bot_token?: string;
+  clear_telegram_bot_token?: boolean;
+  telegram_chat_id?: string | null;
+  telegram_notify_events?: string[];
+}
+
+export interface TelegramTestRequest {
+  bot_token?: string;
+  chat_id?: string;
+}
+
+export interface TelegramTestResponse {
+  ok: boolean;
+  message: string;
+}

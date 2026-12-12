@@ -334,4 +334,26 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+
+  getPublicSettings: () =>
+    request<import('./schema').PublicBrandingSettings>(
+      '/api/v1/settings/public',
+      { method: 'GET' },
+      false,
+    ),
+
+  getSettings: () =>
+    request<import('./schema').AppSettingsPublic>('/api/v1/settings', { method: 'GET' }),
+
+  updateSettings: (body: import('./schema').UpdateAppSettingsRequest) =>
+    request<import('./schema').AppSettingsPublic>('/api/v1/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  testTelegramBot: (body: import('./schema').TelegramTestRequest = {}) =>
+    request<import('./schema').TelegramTestResponse>('/api/v1/settings/telegram/test', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 };

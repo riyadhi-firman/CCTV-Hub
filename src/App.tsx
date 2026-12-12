@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
+import { apiClient } from '@/src/api/client';
 import { AppShell } from '@/src/components/AppShell';
 import { AuditPage } from '@/src/pages/AuditPage';
 import { DevicesPage } from '@/src/pages/DevicesPage';
@@ -9,6 +10,7 @@ import { LiveViewPage } from '@/src/pages/LiveViewPage';
 import { LoginPage } from '@/src/pages/LoginPage';
 import { MonitoringPage } from '@/src/pages/MonitoringPage';
 import { PlaybackPage } from '@/src/pages/PlaybackPage';
+import { SettingsPage } from '@/src/pages/SettingsPage';
 import { UsersPage } from '@/src/pages/UsersPage';
 import { useAuthStore } from '@/src/store/authStore';
 
@@ -20,6 +22,48 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+function BrandingTitleSync() {
+  const brandingQuery = useQuery({
+    queryKey: ['public-settings'],
+    queryFn: apiClient.getPublicSettings,
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    const appName = brandingQuery.data?.app_name?.trim();
+    if (appName) {
+      document.title = `${appName} — Monitoring & Manajemen DVR/NVR`;
+    }
+  }, [brandingQuery.data?.app_name]);
+
+  useEffect(() => {
+    const logoUrl = brandingQuery.data?.logo_data_url?.trim() || null;
+    const existing = document.getElementById('app-dynamic-favicon') as HTMLLinkElement | null;
+
+    if (!logoUrl) {
+      existing?.remove();
+      return;
+    }
+
+    const isSafeLogo =
+      /^https?:\/\//i.test(logoUrl) ||
+      /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/i.test(logoUrl);
+    if (!isSafeLogo) return;
+
+    if (existing) {
+      existing.href = logoUrl;
+    } else {
+      const link = document.createElement('link');
+      link.id = 'app-dynamic-favicon';
+      link.rel = 'icon';
+      link.href = logoUrl;
+      document.head.appendChild(link);
+    }
+  }, [brandingQuery.data?.logo_data_url]);
+
+  return null;
+}
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -40,6 +84,7 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <BrandingTitleSync />
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
@@ -69,6 +114,14 @@ export default function App() {
               element={
                 <RequireAdmin>
                   <AuditPage />
+                </RequireAdmin>
+              }
+            />
+            <Route
+              path="settings"
+              element={
+                <RequireAdmin>
+                  <SettingsPage />
                 </RequireAdmin>
               }
             />

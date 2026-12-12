@@ -62,6 +62,24 @@ export function LiveViewPage() {
   const [fullscreenSlot, setFullscreenSlot] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const brandingQuery = useQuery({
+    queryKey: ['public-settings'],
+    queryFn: apiClient.getPublicSettings,
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    const defGrid = brandingQuery.data?.default_grid_layout;
+    if (!defGrid) return;
+    try {
+      if (!localStorage.getItem(LAYOUT_STORAGE_KEY)) {
+        setLayout((prev) => ({ ...prev, gridSize: defGrid }));
+      }
+    } catch {
+      // ignore
+    }
+  }, [brandingQuery.data?.default_grid_layout]);
+
   const channelsQuery = useQuery({
     queryKey: ['live-channels'],
     queryFn: apiClient.listLiveChannels,
