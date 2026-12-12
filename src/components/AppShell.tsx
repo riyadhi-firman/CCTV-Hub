@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient } from '@/src/api/client';
+import { apiClient, resolveWsUrl } from '@/src/api/client';
 import type { DeviceEventPublic } from '@/src/api/schema';
 import { useAuthStore } from '@/src/store/authStore';
 import { cn } from '@/src/lib/utils';
@@ -50,8 +50,7 @@ export function AppShell() {
 
     const connect = () => {
       if (cancelled) return;
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${proto}//${window.location.host}/api/v1/events/ws?token=${encodeURIComponent(accessToken)}`;
+      const url = resolveWsUrl(`/api/v1/events/ws?token=${encodeURIComponent(accessToken)}`);
       try {
         ws = new WebSocket(url);
       } catch {

@@ -15,7 +15,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient } from '@/src/api/client';
+import { apiClient, resolveApiUrl } from '@/src/api/client';
 import type { PlaybackSessionResponse, RecordingSegmentPublic } from '@/src/api/schema';
 import {
   Button,
@@ -273,7 +273,7 @@ export function PlaybackPage() {
           setPlayerState('error');
           setStatusMessage('Stream playback tidak tersedia di MediaMTX');
         });
-        hls.loadSource(hlsUrl);
+        hls.loadSource(resolveApiUrl(hlsUrl));
         hls.attachMedia(videoRef.current);
       } else {
         setPlayerState('error');
@@ -339,7 +339,7 @@ export function PlaybackPage() {
 
         if (cancelled || !pc.localDescription) return;
         const token = useAuthStore.getState().accessToken;
-        const whepResp = await fetch(session.whep_url, {
+        const whepResp = await fetch(resolveApiUrl(session.whep_url), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/sdp',

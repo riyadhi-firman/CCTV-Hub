@@ -21,7 +21,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient } from '@/src/api/client';
+import { apiClient, resolveApiUrl } from '@/src/api/client';
 import type {
   LiveChannelItem,
   PtzCommand,
@@ -220,10 +220,10 @@ export function VideoTile({
           cleanupMedia();
           scheduleReconnect('Stream tidak tersedia di MediaMTX');
         });
-        hls.loadSource(hlsUrl);
+        hls.loadSource(resolveApiUrl(hlsUrl));
         hls.attachMedia(videoRef.current);
       } else if (videoRef.current.canPlayType('application/vnd.apple.mpegurl')) {
-        videoRef.current.src = hlsUrl;
+        videoRef.current.src = resolveApiUrl(hlsUrl);
         setPlayerState('hls');
         setStatusMessage('HLS Native');
         videoRef.current.play().catch(() => {});
@@ -299,7 +299,7 @@ export function VideoTile({
         if (cancelled || !pc.localDescription) return;
 
         const token = useAuthStore.getState().accessToken;
-        const whepResp = await fetch(session.whep_url, {
+        const whepResp = await fetch(resolveApiUrl(session.whep_url), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/sdp',

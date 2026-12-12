@@ -21,6 +21,48 @@ import type {
   WizardSaveRequest,
 } from './schema';
 
+const SERVER_URL_STORAGE_KEY = 'cctvhub_server_url';
+
+export function getServerUrl(): string {
+  try {
+    const raw = window.localStorage.getItem(SERVER_URL_STORAGE_KEY) ?? '';
+    return raw.trim().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+export function setServerUrl(url: string): string {
+  const cleaned = url.trim().replace(/\/+$/, '');
+  try {
+    if (cleaned) {
+      window.localStorage.setItem(SERVER_URL_STORAGE_KEY, cleaned);
+    } else {
+      window.localStorage.removeItem(SERVER_URL_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return cleaned;
+}
+
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = getServerUrl();
+  if (!base) return path;
+  return path.startsWith('/') ? `${base}${path}` : `${base}/${path}`;
+}
+
+export function resolveWsUrl(path: string): string {
+  const base = getServerUrl();
+  if (base) {
+    const wsBase = base.replace(/^http:\/\//i, 'ws://').replace(/^https:\/\//i, 'wss://');
+    return path.startsWith('/') ? `${wsBase}${path}` : `${wsBase}/${path}`;
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -44,7 +86,7 @@ async function attemptTokenRefresh(): Promise<string | null> {
       return null;
     }
     try {
-      const res = await fetch('/api/v1/auth/refresh', {
+      const res = await fetch(resolveApiUrl('/api/v1/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: refreshToken }),
@@ -85,7 +127,7 @@ async function request<T>(
     }
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(resolveApiUrl(path), { ...options, headers });
 
   if (res.status === 401 && requiresAuth && allowRetry) {
     const newToken = await attemptTokenRefresh();
@@ -122,7 +164,7 @@ async function fetchBinaryBlob(path: string, options: RequestInit = {}): Promise
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(resolveApiUrl(path), { ...options, headers });
   if (!res.ok) {
     throw new ApiError(res.status, 'SNAPSHOT_ERROR', 'Snapshot tidak tersedia');
   }

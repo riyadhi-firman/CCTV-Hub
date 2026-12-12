@@ -67,7 +67,10 @@ const ALLOWED_CIDRS = (
   .map((cidr) => ipaddr.parseCIDR(cidr));
 
 const CORS_ORIGINS = new Set(
-  (process.env.CORS_ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:5173')
+  (
+    process.env.CORS_ALLOWED_ORIGINS ||
+    'http://localhost:3000,http://localhost:5173,http://localhost,https://localhost,capacitor://localhost'
+  )
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
