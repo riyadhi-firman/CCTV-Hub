@@ -187,8 +187,13 @@ pub fn build_mediamtx_playback_config(
         } else {
             String::new()
         };
+        let audio_flags = if needs_speed_scale {
+            "-an"
+        } else {
+            "-map 0:v:0 -map 0:a? -c:a aac -b:a 64k -ar 16000 -ac 1"
+        };
         let cmd = format!(
-            "ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i \"{upstream_rtsp_with_auth}\" {vf_filter}-c:v libx264 -preset ultrafast -tune zerolatency -an -f rtsp rtsp://cctvhub:cctvhub-internal@127.0.0.1:8554/{path_name}"
+            "ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i \"{upstream_rtsp_with_auth}\" {vf_filter}-c:v libx264 -preset ultrafast -tune zerolatency {audio_flags} -f rtsp rtsp://cctvhub:cctvhub-internal@127.0.0.1:8554/{path_name}"
         );
         (
             MediaMtxPlaybackPathConfig {
@@ -204,16 +209,19 @@ pub fn build_mediamtx_playback_config(
             true,
         )
     } else {
+        let cmd = format!(
+            "ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i \"{upstream_rtsp_with_auth}\" -map 0:v:0 -map 0:a? -c:v copy -c:a aac -b:a 64k -ar 16000 -ac 1 -f rtsp rtsp://cctvhub:cctvhub-internal@127.0.0.1:8554/{path_name}"
+        );
         (
             MediaMtxPlaybackPathConfig {
-                source: upstream_rtsp_with_auth.to_string(),
-                source_on_demand: true,
+                source: "publisher".to_string(),
+                source_on_demand: false,
                 source_on_demand_start_timeout: "10s".to_string(),
                 source_on_demand_close_after: "15s".to_string(),
                 rtsp_transport: "tcp".to_string(),
                 record: false,
-                run_on_demand: None,
-                run_on_demand_close_after: None,
+                run_on_demand: Some(cmd),
+                run_on_demand_close_after: Some("15s".to_string()),
             },
             false,
         )

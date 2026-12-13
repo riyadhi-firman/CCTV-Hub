@@ -130,7 +130,7 @@ pub fn build_mediamtx_path_config(
 
     if should_transcode {
         let cmd = format!(
-            "ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i \"{upstream_rtsp_with_auth}\" -map 0:v:0 -c:v libx264 -preset ultrafast -tune zerolatency -an -f rtsp rtsp://{MEDIAMTX_RTSP_USER}:{MEDIAMTX_RTSP_PASSWORD}@127.0.0.1:8554/{path_name}"
+            "ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i \"{upstream_rtsp_with_auth}\" -map 0:v:0 -map 0:a? -c:v libx264 -preset ultrafast -tune zerolatency -c:a aac -b:a 64k -ar 16000 -ac 1 -f rtsp rtsp://{MEDIAMTX_RTSP_USER}:{MEDIAMTX_RTSP_PASSWORD}@127.0.0.1:8554/{path_name}"
         );
         (
             MediaMtxPathConfig {
@@ -146,16 +146,20 @@ pub fn build_mediamtx_path_config(
             true,
         )
     } else {
+        // Copy video without re-encoding; transcode camera audio (e.g. G.711) to AAC for HLS.
+        let cmd = format!(
+            "ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i \"{upstream_rtsp_with_auth}\" -map 0:v:0 -map 0:a? -c:v copy -c:a aac -b:a 64k -ar 16000 -ac 1 -f rtsp rtsp://{MEDIAMTX_RTSP_USER}:{MEDIAMTX_RTSP_PASSWORD}@127.0.0.1:8554/{path_name}"
+        );
         (
             MediaMtxPathConfig {
-                source: Some(upstream_rtsp_with_auth.to_string()),
-                source_on_demand: true,
+                source: Some("publisher".to_string()),
+                source_on_demand: false,
                 source_on_demand_start_timeout: "10s".to_string(),
                 source_on_demand_close_after: "60s".to_string(),
                 rtsp_transport: "tcp".to_string(),
                 record: false,
-                run_on_demand: None,
-                run_on_demand_close_after: None,
+                run_on_demand: Some(cmd),
+                run_on_demand_close_after: Some("60s".to_string()),
             },
             false,
         )
@@ -455,8 +459,9 @@ mod tests {
         );
         assert!(!transcoded);
         assert!(!cfg.record);
-        assert!(cfg.source_on_demand);
-        assert!(cfg.run_on_demand.is_none());
+        let cmd = cfg.run_on_demand.expect("ffmpeg audio-aac command");
+        assert!(cmd.contains("-c:v copy"));
+        assert!(cmd.contains("-c:a aac"));
     }
 
     #[test]
