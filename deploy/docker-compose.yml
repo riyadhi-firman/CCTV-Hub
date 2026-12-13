@@ -2,10 +2,11 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    env_file:
+      - ../.env
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-cctvhub}
       POSTGRES_USER: ${POSTGRES_USER:-cctvhub}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_db_password}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,12 +21,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    environment:
-      PGPASSWORD: ${POSTGRES_PASSWORD:-change_me_db_password}
+    env_file:
+      - ../.env
     volumes:
       - postgres_backups:/backups
     entrypoint: ["/bin/sh", "-c"]
-    command: ["while true; do pg_dump -h postgres -U ${POSTGRES_USER:-cctvhub} -d ${POSTGRES_DB:-cctvhub} -Fc > /backups/cctvhub-$$(date +%Y%m%d-%H%M%S).dump && find /backups -type f -mtime +7 -delete; sleep 86400; done"]
+    command: ["while true; do PGPASSWORD=\"$$POSTGRES_PASSWORD\" pg_dump -h postgres -U $${POSTGRES_USER:-cctvhub} -d $${POSTGRES_DB:-cctvhub} -Fc > /backups/cctvhub-$$(date +%Y%m%d-%H%M%S).dump && find /backups -type f -mtime +7 -delete; sleep 86400; done"]
     healthcheck:
       test: ["CMD-SHELL", "find /backups -type f -name '*.dump' -mmin -1500 | grep -q ."]
       interval: 30m
@@ -64,7 +65,6 @@ services:
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: 8080
       RUST_LOG: ${RUST_LOG:-cctv_hub_backend=info,tower_http=info}
-      DATABASE_URL: postgres://${POSTGRES_USER:-cctvhub}:${POSTGRES_PASSWORD:-change_me_db_password}@postgres:5432/${POSTGRES_DB:-cctvhub}
       MEDIAMTX_API_URL: ${MEDIAMTX_API_URL:-http://mediamtx:9997}
       MEDIAMTX_WHEP_BASE_URL: ${MEDIAMTX_WHEP_BASE_URL:-http://mediamtx:8889}
       MEDIAMTX_HLS_BASE_URL: ${MEDIAMTX_HLS_BASE_URL:-http://mediamtx:8888}
@@ -77,7 +77,8 @@ services:
       dockerfile: frontend/Dockerfile
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "3000:80"
     healthcheck:

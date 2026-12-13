@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+dist
+backend/target
+flutter_app
+tests
