@@ -65,6 +65,11 @@ export interface UpdateUserRequest {
   password?: string;
 }
 
+export interface UserAccess {
+  device_ids: string[];
+  channel_ids: string[];
+}
+
 export interface DevicePublic {
   id: string;
   name: string;

@@ -91,22 +91,16 @@ impl AppConfig {
             .context("Failed to parse configuration from environment")?;
 
         if cfg.jwt_secret.trim().is_empty() {
-            let mut key = [0u8; 32];
-            rand::thread_rng().fill_bytes(&mut key);
-            cfg.jwt_secret = hex::encode(key);
-            tracing::warn!(
-                "JWT_SECRET not set; generated ephemeral in-memory secret for this session"
-            );
+            anyhow::bail!("JWT_SECRET wajib diisi; jalankan deploy/init-env.sh");
         }
-
+        if cfg.jwt_secret.trim().len() < 64 {
+            anyhow::bail!("JWT_SECRET harus minimal 32 byte hex atau secret setara");
+        }
         if cfg.device_encryption_key.trim().is_empty() {
-            let mut key = [0u8; 32];
-            rand::thread_rng().fill_bytes(&mut key);
-            cfg.device_encryption_key = hex::encode(key);
-            tracing::warn!(
-                "DEVICE_ENCRYPTION_KEY not set; generated ephemeral in-memory key (persisted device passwords will not decrypt across restarts)"
-            );
+            anyhow::bail!("DEVICE_ENCRYPTION_KEY wajib diisi; jalankan deploy/init-env.sh");
         }
+        cfg.decode_encryption_key()
+            .context("DEVICE_ENCRYPTION_KEY tidak valid")?;
 
         Ok(cfg)
     }

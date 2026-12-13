@@ -6,12 +6,13 @@ import {
   CheckCircle2,
   Clock,
   HardDrive,
+  ShieldCheck,
+  WifiOff,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   Trash2,
-  WifiOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@/src/api/client';
@@ -150,6 +151,29 @@ export function DevicesPage() {
         )}
       </div>
 
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Ringkasan dashboard">
+        <div className="rounded-xl border border-slate-800 bg-[#11161D] p-4 sm:p-5">
+          <div className="flex items-center justify-between text-slate-400"><span className="text-xs font-medium">Total DVR/NVR</span><HardDrive className="h-4 w-4" /></div>
+          <div className="mt-3 text-2xl font-bold text-slate-100 tabular-nums">{counts.total}</div>
+          <div className="mt-1 text-xs text-slate-500">Perangkat terdaftar</div>
+        </div>
+        <div className="rounded-xl border border-emerald-900/50 bg-emerald-950/20 p-4 sm:p-5">
+          <div className="flex items-center justify-between text-emerald-400"><span className="text-xs font-medium">Online</span><CheckCircle2 className="h-4 w-4" /></div>
+          <div className="mt-3 text-2xl font-bold text-emerald-300 tabular-nums">{counts.online}</div>
+          <div className="mt-1 text-xs text-slate-500">Koneksi aktif</div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-[#11161D] p-4 sm:p-5">
+          <div className="flex items-center justify-between text-blue-400"><span className="text-xs font-medium">Channel Kamera</span><Camera className="h-4 w-4" /></div>
+          <div className="mt-3 text-2xl font-bold text-slate-100 tabular-nums">{counts.channels}</div>
+          <div className="mt-1 text-xs text-slate-500">Channel terdeteksi</div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-[#11161D] p-4 sm:p-5">
+          <div className="flex items-center justify-between text-slate-400"><span className="text-xs font-medium">Perlu Perhatian</span><ShieldCheck className="h-4 w-4" /></div>
+          <div className="mt-3 text-2xl font-bold text-amber-300 tabular-nums">{Math.max(0, counts.total - counts.online)}</div>
+          <div className="mt-1 text-xs text-slate-500">Offline atau belum diuji</div>
+        </div>
+      </section>
+
       {/* Filter & Search Toolbar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
@@ -229,7 +253,8 @@ export function DevicesPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-800 text-xs font-medium text-slate-400 bg-[#0E1319]">
@@ -318,6 +343,34 @@ export function DevicesPage() {
               </tbody>
             </table>
           </div>
+          <div className="space-y-3 p-3 md:hidden">
+            {filteredDevices.map((device) => (
+              <article key={device.id} className="rounded-lg border border-slate-800 bg-[#0E1319] p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="truncate font-semibold text-slate-100">{device.name}</h3>
+                    <p className="mt-1 truncate text-xs text-slate-400">{device.brand || 'Merek belum terdeteksi'}{device.model ? ` · ${device.model}` : ''}</p>
+                  </div>
+                  <DeviceStatusText status={device.status} />
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div><span className="text-slate-500">Host</span><div className="mt-1 font-mono text-slate-300">{device.host}:{device.port}</div></div>
+                  <div><span className="text-slate-500">Channel</span><div className="mt-1 font-mono text-slate-300">{device.channel_count}</div></div>
+                  <div><span className="text-slate-500">Protokol</span><div className="mt-1 text-slate-300">{PROTOCOL_LABELS[device.protocol] ?? device.protocol}</div></div>
+                  <div><span className="text-slate-500">Diperbarui</span><div className="mt-1 text-slate-300">{formatDateTime(device.updated_at)}</div></div>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-800 pt-3">
+                  <Button variant="outline" size="sm" onClick={() => setChannelsDevice(device)}><Camera className="h-3.5 w-3.5" />Channel</Button>
+                  {canManage && <>
+                    <Button variant="ghost" size="icon" title="Sinkronisasi Ulang Channel" aria-label={`Sinkronisasi ${device.name}`} onClick={() => setResyncDevice(device)}><RefreshCw className="h-4 w-4 text-blue-400" /></Button>
+                    <Button variant="ghost" size="icon" aria-label={`Edit ${device.name}`} onClick={() => { setEditingDevice(device); setEditDialogOpen(true); }}><Pencil className="h-4 w-4 text-slate-400" /></Button>
+                    <Button variant="ghost" size="icon" aria-label={`Hapus ${device.name}`} onClick={() => setDeletingDevice(device)}><Trash2 className="h-4 w-4 text-red-400" /></Button>
+                  </>}
+                </div>
+              </article>
+            ))}
+          </div>
+          </>
         )}
       </div>
 

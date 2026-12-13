@@ -1,6 +1,6 @@
 use crate::{
     audit::record_audit,
-    auth::middleware::AuthUser,
+    auth::{access::can_access_channel, middleware::AuthUser},
     crypto::decrypt_device_secret,
     drivers::{driver_for_protocol, DeviceCredentials, DriverError, PtzCommand},
     error::{AppError, AppResult},
@@ -304,6 +304,9 @@ pub async fn ptz_control_handler(
     Json(payload): Json<PtzControlRequest>,
 ) -> AppResult<Json<PtzControlResponse>> {
     if !auth_user.can_write() {
+        return Err(AppError::Forbidden);
+    }
+    if !can_access_channel(&state, &auth_user, payload.channel_id).await? {
         return Err(AppError::Forbidden);
     }
 

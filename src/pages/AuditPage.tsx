@@ -1,17 +1,26 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FileText, RefreshCw, Search } from 'lucide-react';
+import { Calendar, FileText, RefreshCw, Search, ShieldCheck, X } from 'lucide-react';
 import { apiClient } from '@/src/api/client';
 import { cn, formatDateTime } from '@/src/lib/utils';
 
 export function AuditPage() {
   const [actionFilter, setActionFilter] = useState('');
   const [actorFilter, setActorFilter] = useState('');
+  const [targetFilter, setTargetFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
 
   const auditQuery = useQuery({
     queryKey: ['audit-logs', actionFilter.trim(), actorFilter.trim()],
     queryFn: () => apiClient.listAuditLogs(100, actionFilter, actorFilter),
   });
+
+  const entries = useMemo(() => (auditQuery.data ?? []).filter((entry) => {
+    if (targetFilter && !entry.target_type.toLowerCase().includes(targetFilter.toLowerCase())) return false;
+    if (dateFilter && !entry.created_at.startsWith(dateFilter)) return false;
+    return true;
+  }), [auditQuery.data, dateFilter, targetFilter]);
+  const clearFilters = () => { setActionFilter(''); setActorFilter(''); setTargetFilter(''); setDateFilter(''); };
 
   return (
     <div className="space-y-6">
@@ -35,7 +44,15 @@ export function AuditPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-slate-800 bg-[#11161D] p-3">
+      <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-800 bg-[#11161D] p-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="block">
+          <span className="sr-only">Filter target</span>
+          <input value={targetFilter} onChange={(e) => setTargetFilter(e.target.value)} placeholder="Target (device, user...)" className="w-full rounded-md border border-slate-800 bg-[#0B0F14] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none" />
+        </label>
+        <label className="relative block">
+          <Calendar className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+          <input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="w-full rounded-md border border-slate-800 bg-[#0B0F14] py-2 pl-9 pr-3 text-sm text-slate-100 focus:border-blue-500 focus:outline-none" />
+        </label>
         <label className="block">
           <span className="sr-only">Filter aksi</span>
           <div className="relative">
@@ -63,12 +80,22 @@ export function AuditPage() {
             />
           </div>
         </label>
+        <div className="flex items-center gap-2 lg:col-span-2">
+          <div className="flex-1 text-xs text-slate-500">{entries.length} catatan ditemukan</div>
+          {(actionFilter || actorFilter || targetFilter || dateFilter) && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-md px-2 py-2 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"><X className="h-3.5 w-3.5" />Reset</button>}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4"><FileText className="h-4 w-4 text-blue-400" /><div className="mt-2 text-xl font-bold text-slate-100">{entries.length}</div><div className="text-xs text-slate-500">Total aktivitas</div></div>
+        <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4"><ShieldCheck className="h-4 w-4 text-emerald-400" /><div className="mt-2 text-xl font-bold text-slate-100">{new Set(entries.map((entry) => entry.actor_username)).size}</div><div className="text-xs text-slate-500">Aktor unik</div></div>
+        <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4"><Calendar className="h-4 w-4 text-amber-400" /><div className="mt-2 text-xl font-bold text-slate-100">{new Set(entries.map((entry) => entry.action)).size}</div><div className="text-xs text-slate-500">Jenis aksi</div></div>
       </div>
 
       <div className="rounded-lg border border-slate-800 bg-[#11161D] overflow-hidden">
         {auditQuery.isLoading ? (
           <div className="p-6 text-sm text-slate-400">Memuat catatan audit...</div>
-        ) : (auditQuery.data ?? []).length === 0 ? (
+        ) : entries.length === 0 ? (
           <div className="p-12 text-center">
             <FileText className="mx-auto h-9 w-9 text-slate-600 mb-3" />
             <p className="text-sm text-slate-400">
@@ -78,7 +105,8 @@ export function AuditPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-800 text-xs font-medium text-slate-400 bg-[#0E1319]">
@@ -89,7 +117,7 @@ export function AuditPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70 text-sm">
-                {(auditQuery.data ?? []).map((entry) => (
+                {entries.map((entry) => (
                   <tr key={entry.id} className="hover:bg-slate-800/30 transition-colors">
                     <td className="py-3 px-4 text-xs font-mono text-slate-400 tabular-nums whitespace-nowrap">
                       {formatDateTime(entry.created_at)}
@@ -100,12 +128,16 @@ export function AuditPage() {
                     <td className="py-3 px-4 text-xs font-mono text-blue-400 whitespace-nowrap">
                       {entry.action}
                     </td>
-                    <td className="py-3 px-4 text-sm text-slate-300">{entry.summary}</td>
+                    <td className="py-3 px-4 text-sm text-slate-300"><div>{entry.summary}</div><div className="mt-1 text-xs text-slate-500">{entry.target_type}{entry.target_id ? ` · ${entry.target_id}` : ''}{entry.source_ip ? ` · IP ${entry.source_ip}` : ''}</div></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <div className="space-y-3 p-3 md:hidden">
+            {entries.map((entry) => <article key={entry.id} className="rounded-lg border border-slate-800 bg-[#0E1319] p-4"><div className="flex items-start justify-between gap-3"><span className="font-mono text-xs text-blue-400">{entry.action}</span><span className="text-[11px] text-slate-500">{formatDateTime(entry.created_at)}</span></div><div className="mt-3 text-sm text-slate-200">{entry.summary}</div><div className="mt-2 text-xs text-slate-500">{entry.actor_username} · {entry.target_type}{entry.source_ip ? ` · ${entry.source_ip}` : ''}</div></article>)}
+          </div>
+          </>
         )}
       </div>
     </div>

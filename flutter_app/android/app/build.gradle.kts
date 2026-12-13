@@ -7,9 +7,9 @@ plugins {
 
 android {
     namespace = "id.cctvhub.cctv_hub_flutter"
-    compileSdk = 34
+    compileSdk = 36
     buildToolsVersion = "34.0.0"
-    ndkVersion = "26.2.11394342"
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -26,7 +26,7 @@ android {
         minSdk = flutter.minSdkVersion
         targetSdk = 34
         versionCode = flutter.versionCode
-        versionName = "1.0.0"
+        versionName = flutter.versionName
     }
 
     buildTypes {

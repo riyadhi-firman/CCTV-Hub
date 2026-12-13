@@ -1,6 +1,6 @@
 use crate::{
     audit::record_audit,
-    auth::middleware::AuthUser,
+    auth::{access::can_access_channel, middleware::AuthUser},
     crypto::{decrypt_device_secret, encrypt_device_secret},
     devices::models::{DeviceProtocol, DevicePublic, DeviceStatus},
     drivers::{
@@ -465,7 +465,7 @@ pub async fn wizard_save_device(
 )]
 pub async fn list_device_channels(
     State(state): State<AppState>,
-    _auth_user: AuthUser,
+    auth_user: AuthUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Vec<ChannelPublic>>> {
     let rows = sqlx::query_as::<_, ChannelRow>(
@@ -481,7 +481,11 @@ pub async fn list_device_channels(
     .fetch_all(&state.db)
     .await?;
 
-    Ok(Json(rows.into_iter().map(ChannelPublic::from).collect()))
+    let mut visible = Vec::new();
+    for row in rows {
+        if can_access_channel(&state, &auth_user, row.id).await? { visible.push(ChannelPublic::from(row)); }
+    }
+    Ok(Json(visible))
 }
 
 #[derive(Debug, FromRow)]
@@ -527,9 +531,13 @@ async fn load_device_creds(
 )]
 pub async fn get_channel_snapshot(
     State(state): State<AppState>,
-    _auth_user: AuthUser,
+    auth_user: AuthUser,
     Path((id, channel_number)): Path<(Uuid, i32)>,
 ) -> AppResult<impl IntoResponse> {
+    let channel_id = sqlx::query_scalar::<_, Uuid>("SELECT id FROM channels WHERE device_id = $1 AND channel_number = $2 AND is_enabled = TRUE")
+        .bind(id).bind(channel_number).fetch_optional(&state.db).await?
+        .ok_or_else(|| AppError::NotFound("Channel kamera tidak ditemukan".to_string()))?;
+    if !can_access_channel(&state, &auth_user, channel_id).await? { return Err(AppError::Forbidden); }
     let (creds, protocol) = load_device_creds(&state, id).await?;
     let driver = driver_for_protocol(if protocol == "auto" { "onvif" } else { &protocol });
     let bytes = driver
@@ -552,6 +560,9 @@ pub async fn resync_preview(
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<ResyncDiffResponse>> {
     if !auth_user.can_manage_devices() {
+        return Err(AppError::Forbidden);
+    }
+    if !crate::auth::access::can_access_device(&state, &auth_user, id).await? {
         return Err(AppError::Forbidden);
     }
 
@@ -633,6 +644,9 @@ pub async fn resync_apply(
     Json(payload): Json<ApplyResyncRequest>,
 ) -> AppResult<Json<Vec<ChannelPublic>>> {
     if !auth_user.can_manage_devices() {
+        return Err(AppError::Forbidden);
+    }
+    if !crate::auth::access::can_access_device(&state, &auth_user, id).await? {
         return Err(AppError::Forbidden);
     }
 

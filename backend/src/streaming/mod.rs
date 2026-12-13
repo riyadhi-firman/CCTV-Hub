@@ -1,5 +1,5 @@
 use crate::{
-    auth::middleware::AuthUser,
+    auth::{access::can_access_channel, middleware::AuthUser},
     crypto::decrypt_device_secret,
     drivers::http_auth::{attach_rtsp_credentials, sanitize_url_no_credentials},
     error::{AppError, AppResult},
@@ -198,7 +198,7 @@ fn mediamtx_request(request: reqwest::RequestBuilder) -> reqwest::RequestBuilder
 )]
 pub async fn list_all_live_channels(
     State(state): State<AppState>,
-    _auth_user: AuthUser,
+    auth_user: AuthUser,
 ) -> AppResult<Json<Vec<LiveChannelItem>>> {
     let rows = sqlx::query_as::<_, LiveChannelItem>(
         r#"
@@ -214,7 +214,11 @@ pub async fn list_all_live_channels(
     .fetch_all(&state.db)
     .await?;
 
-    Ok(Json(rows))
+    let mut visible = Vec::new();
+    for row in rows {
+        if can_access_channel(&state, &auth_user, row.id).await? { visible.push(row); }
+    }
+    Ok(Json(visible))
 }
 
 #[utoipa::path(
@@ -226,9 +230,10 @@ pub async fn list_all_live_channels(
 )]
 pub async fn start_stream(
     State(state): State<AppState>,
-    _auth_user: AuthUser,
+    auth_user: AuthUser,
     Json(payload): Json<StartStreamRequest>,
 ) -> AppResult<Json<StreamSessionResponse>> {
+    if !can_access_channel(&state, &auth_user, payload.channel_id).await? { return Err(AppError::Forbidden); }
     let row = sqlx::query_as::<_, ChannelStreamRow>(
         r#"
         SELECT c.id, c.device_id, c.channel_number, c.codec,

@@ -14,6 +14,24 @@ services:
       timeout: 5s
       retries: 5
 
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-change_me_db_password}
+    volumes:
+      - postgres_backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["while true; do pg_dump -h postgres -U ${POSTGRES_USER:-cctvhub} -d ${POSTGRES_DB:-cctvhub} -Fc > /backups/cctvhub-$$(date +%Y%m%d-%H%M%S).dump && find /backups -type f -mtime +7 -delete; sleep 86400; done"]
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups -type f -name '*.dump' -mmin -1500 | grep -q ."]
+      interval: 30m
+      timeout: 10s
+      retries: 2
+
   mediamtx:
     image: bluenviron/mediamtx:1.11.3-ffmpeg
     restart: unless-stopped
@@ -30,6 +48,11 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     depends_on:
       postgres:
         condition: service_healthy
@@ -57,6 +80,12 @@ services:
       - backend
     ports:
       - "3000:80"
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /usr/share/nginx/html/index.html"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
 volumes:
   postgres_data:
+  postgres_backups:

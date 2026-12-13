@@ -70,10 +70,21 @@ impl FromRequestParts<AppState> for AuthUser {
         )
         .map_err(|_| AppError::Unauthorized)?;
 
+        let current = sqlx::query_as::<_, (String, bool)>(
+            "SELECT role, is_active FROM users WHERE id = $1",
+        )
+        .bind(token_data.claims.sub)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|_| AppError::Unauthorized)?
+        .filter(|(_, active)| *active)
+        .ok_or(AppError::Unauthorized)?;
+        let role = UserRole::from_db(&current.0).ok_or(AppError::Unauthorized)?;
+
         Ok(AuthUser {
             id: token_data.claims.sub,
             username: token_data.claims.username,
-            role: token_data.claims.role,
+            role,
         })
     }
 }

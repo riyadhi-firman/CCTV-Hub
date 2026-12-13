@@ -65,7 +65,7 @@ pub async fn record_audit(
     .await;
 
     if let Err(err) = res {
-        tracing::warn!(error = %err, action = action, "Failed to persist audit log entry");
+        tracing::error!(error = %err, action = action, target_type = target_type, target_id = ?target_id, "CRITICAL: failed to persist audit log entry");
     }
 }
 

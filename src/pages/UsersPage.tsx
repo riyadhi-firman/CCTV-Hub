@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Pencil, Plus, Trash2, UserCheck, UserX } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@/src/api/client';
-import type { UserPublic, UserRole } from '@/src/api/schema';
+import type { ChannelPublic, DevicePublic, UserPublic, UserRole } from '@/src/api/schema';
 import { useAuthStore } from '@/src/store/authStore';
 import {
   Button,
@@ -47,10 +47,23 @@ export function UsersPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserPublic | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [deviceIds, setDeviceIds] = useState<string[]>([]);
+  const [channelIds, setChannelIds] = useState<string[]>([]);
 
   const usersQuery = useQuery({
     queryKey: ['users'],
     queryFn: () => apiClient.listUsers(),
+  });
+  const devicesQuery = useQuery({ queryKey: ['devices'], queryFn: () => apiClient.listDevices() });
+  const channelsQuery = useQuery({
+    queryKey: ['access-channels', devicesQuery.data?.map((d) => d.id)],
+    enabled: Boolean(devicesQuery.data),
+    queryFn: async () => (await Promise.all((devicesQuery.data ?? []).map((d) => apiClient.listDeviceChannels(d.id)))).flat(),
+  });
+  const accessQuery = useQuery({
+    queryKey: ['user-access', editingUser?.id],
+    queryFn: () => apiClient.getUserAccess(editingUser!.id),
+    enabled: Boolean(editingUser && dialogOpen),
   });
 
   const form = useForm<UserFormValues>({
@@ -85,28 +98,36 @@ export function UsersPage() {
     }
   }, [editingUser, dialogOpen, form]);
 
+  useEffect(() => {
+    setDeviceIds(accessQuery.data?.device_ids ?? []);
+    setChannelIds(accessQuery.data?.channel_ids ?? []);
+  }, [accessQuery.data]);
+
   const saveMutation = useMutation({
     mutationFn: async (values: UserFormValues) => {
       if (editingUser) {
-        return apiClient.updateUser(editingUser.id, {
+        const updated = await apiClient.updateUser(editingUser.id, {
           display_name: values.display_name,
           role: values.role,
           is_active: values.is_active,
-          ...(values.password && values.password.length >= 8
-            ? { password: values.password }
-            : {}),
+          ...(values.password && values.password.length >= 8 ? { password: values.password } : {}),
         });
+        if (values.role !== 'admin') await apiClient.updateUserAccess(updated.id, { device_ids: deviceIds, channel_ids: channelIds });
+        return updated;
       }
       if (!values.password || values.password.length < 8) {
         throw new Error('Password minimal 8 karakter untuk akun baru');
       }
-      return apiClient.createUser({
+      const created = await apiClient.createUser({
         username: values.username,
         display_name: values.display_name,
         password: values.password,
         role: values.role,
       });
+      if (values.role !== 'admin') await apiClient.updateUserAccess(created.id, { device_ids: deviceIds, channel_ids: channelIds });
+      return created;
     },
+
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       queryClient.invalidateQueries({ queryKey: ['audit-logs'] });
@@ -281,6 +302,25 @@ export function UsersPage() {
                 )}
               />
             </div>
+
+            {(!editingUser || form.watch('role') !== 'admin') && (
+              <div className="max-h-56 space-y-3 overflow-y-auto rounded-md border border-slate-800 bg-[#0B0F14] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-slate-400">Pilih DVR/NVR dan channel yang boleh diakses. Akses DVR memberi akses semua channel perangkat.</p>
+                  <div className="flex gap-2">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setDeviceIds((devicesQuery.data ?? []).map((d) => d.id))}>Pilih semua DVR/NVR</Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setChannelIds((channelsQuery.data ?? []).map((c) => c.id))}>Pilih semua channel</Button>
+                  </div>
+                </div>
+                <p className="text-xs font-medium text-blue-300">{deviceIds.length} DVR/NVR · {channelIds.length} channel dipilih</p>
+                {(devicesQuery.data ?? []).map((device) => {
+                  const deviceChannels = (channelsQuery.data ?? []).filter((c) => c.device_id === device.id);
+                  const deviceChecked = deviceIds.includes(device.id);
+                  return <div key={device.id} className="space-y-2"><label className="flex items-center gap-2 text-sm text-slate-200"><input type="checkbox" checked={deviceChecked} onChange={(e) => setDeviceIds((ids) => e.target.checked ? [...ids, device.id] : ids.filter((id) => id !== device.id))} />{device.name}<span className="text-xs text-slate-500">DVR/NVR</span></label><div className="ml-6 grid grid-cols-1 gap-1 sm:grid-cols-2">{deviceChannels.map((channel) => <label key={channel.id} className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={channelIds.includes(channel.id)} onChange={(e) => setChannelIds((ids) => e.target.checked ? [...ids, channel.id] : ids.filter((id) => id !== channel.id))} />{channel.name}</label>)}</div></div>;
+                })}
+                <Button type="button" variant="ghost" size="sm" onClick={() => { setDeviceIds([]); setChannelIds([]); }}>Hapus semua akses</Button>
+              </div>
+            )}
 
             {editingUser && (
               <div className="flex items-center gap-2 pt-1">

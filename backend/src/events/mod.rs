@@ -1,5 +1,5 @@
 use crate::{
-    auth::{middleware::AuthUser, models::UserRole},
+    auth::{access::can_access_channel, middleware::AuthUser, models::UserRole},
     db::DbPool,
     error::{AppError, AppResult},
     state::AppState,
@@ -111,7 +111,7 @@ pub async fn record_and_broadcast_event(
 )]
 pub async fn list_events(
     State(state): State<AppState>,
-    _auth_user: AuthUser,
+    auth_user: AuthUser,
     Query(query): Query<EventsQuery>,
 ) -> AppResult<Json<Vec<DeviceEventPublic>>> {
     let limit = query.limit.unwrap_or(50).clamp(1, 200);
@@ -131,7 +131,15 @@ pub async fn list_events(
     .fetch_all(&state.db)
     .await?;
 
-    Ok(Json(rows))
+    let mut visible = Vec::new();
+    for row in rows {
+        if let Some(channel_id) = row.channel_id {
+            if can_access_channel(&state, &auth_user, channel_id).await? { visible.push(row); }
+        } else if auth_user.is_admin() {
+            visible.push(row);
+        }
+    }
+    Ok(Json(visible))
 }
 
 #[utoipa::path(
@@ -149,6 +157,12 @@ pub async fn acknowledge_event(
     if !auth_user.can_write() {
         return Err(AppError::Forbidden);
     }
+    let event_channel = sqlx::query_scalar::<_, Option<Uuid>>("SELECT channel_id FROM device_events WHERE id = $1")
+        .bind(id).fetch_optional(&state.db).await?
+        .ok_or_else(|| AppError::NotFound("Event tidak ditemukan".to_string()))?;
+    if let Some(channel_id) = event_channel {
+        if !can_access_channel(&state, &auth_user, channel_id).await? { return Err(AppError::Forbidden); }
+    } else if !auth_user.is_admin() { return Err(AppError::Forbidden); }
 
     let updated = sqlx::query(
         r#"

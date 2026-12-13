@@ -1,5 +1,5 @@
 use crate::{
-    auth::middleware::AuthUser,
+    auth::{access::can_access_channel, middleware::AuthUser},
     crypto::decrypt_device_secret,
     drivers::{
         driver_for_protocol,
@@ -241,9 +241,10 @@ fn map_driver_err(err: DriverError) -> AppError {
 )]
 pub async fn search_recordings(
     State(state): State<AppState>,
-    _auth_user: AuthUser,
+    auth_user: AuthUser,
     Json(payload): Json<PlaybackSearchRequest>,
 ) -> AppResult<Json<PlaybackSearchResponse>> {
+    if !can_access_channel(&state, &auth_user, payload.channel_id).await? { return Err(AppError::Forbidden); }
     if payload.to <= payload.from {
         return Err(AppError::BadRequest(
             "Waktu akhir harus lebih besar dari waktu mulai".to_string(),
@@ -324,9 +325,10 @@ pub async fn search_recordings(
 )]
 pub async fn start_playback(
     State(state): State<AppState>,
-    _auth_user: AuthUser,
+    auth_user: AuthUser,
     Json(payload): Json<StartPlaybackRequest>,
 ) -> AppResult<Json<PlaybackSessionResponse>> {
+    if !can_access_channel(&state, &auth_user, payload.channel_id).await? { return Err(AppError::Forbidden); }
     if payload.end_time <= payload.seek_time {
         return Err(AppError::BadRequest(
             "Waktu akhir playback harus lebih besar dari waktu seek".to_string(),

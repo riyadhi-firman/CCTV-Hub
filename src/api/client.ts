@@ -283,6 +283,15 @@ export const apiClient = {
   deleteUser: (id: string) =>
     request<void>(`/api/v1/users/${id}`, { method: 'DELETE' }),
 
+  getUserAccess: (id: string) =>
+    request<import('./schema').UserAccess>(`/api/v1/users/${id}`, { method: 'GET' }),
+
+  updateUserAccess: (id: string, body: import('./schema').UserAccess) =>
+    request<import('./schema').UserAccess>(`/api/v1/users/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
   listAuditLogs: (limit = 100, action?: string, actor?: string) => {
     const params = new URLSearchParams({ limit: String(limit) });
     if (action?.trim()) params.set('action', action.trim());

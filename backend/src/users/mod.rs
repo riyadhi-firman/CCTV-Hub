@@ -11,7 +11,7 @@ use crate::{
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::{get, patch},
+    routing::{get, patch, put},
     Json, Router,
 };
 use chrono::{DateTime, Utc};
@@ -67,6 +67,18 @@ pub struct UpdateUserRequest {
     pub is_active: Option<bool>,
     #[validate(length(min = 8, max = 128))]
     pub password: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct UserAccessRequest {
+    pub device_ids: Vec<Uuid>,
+    pub channel_ids: Vec<Uuid>,
+}
+
+#[derive(Debug, serde::Serialize, ToSchema)]
+pub struct UserAccessResponse {
+    pub device_ids: Vec<Uuid>,
+    pub channel_ids: Vec<Uuid>,
 }
 
 #[utoipa::path(
@@ -297,8 +309,27 @@ pub async fn delete_user(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub async fn get_user_access(State(state): State<AppState>, auth_user: AuthUser, Path(id): Path<Uuid>) -> AppResult<Json<UserAccessResponse>> {
+    if !auth_user.is_admin() { return Err(AppError::Forbidden); }
+    let device_ids = sqlx::query_scalar::<_, Uuid>("SELECT device_id FROM user_device_access WHERE user_id = $1 ORDER BY device_id").bind(id).fetch_all(&state.db).await?;
+    let channel_ids = sqlx::query_scalar::<_, Uuid>("SELECT channel_id FROM user_channel_access WHERE user_id = $1 ORDER BY channel_id").bind(id).fetch_all(&state.db).await?;
+    Ok(Json(UserAccessResponse { device_ids, channel_ids }))
+}
+
+pub async fn update_user_access(State(state): State<AppState>, auth_user: AuthUser, Path(id): Path<Uuid>, Json(payload): Json<UserAccessRequest>) -> AppResult<Json<UserAccessResponse>> {
+    if !auth_user.is_admin() { return Err(AppError::Forbidden); }
+    let mut tx = state.db.begin().await?;
+    sqlx::query("DELETE FROM user_device_access WHERE user_id = $1").bind(id).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM user_channel_access WHERE user_id = $1").bind(id).execute(&mut *tx).await?;
+    for device_id in &payload.device_ids { sqlx::query("INSERT INTO user_device_access (user_id, device_id) VALUES ($1, $2) ON CONFLICT DO NOTHING").bind(id).bind(device_id).execute(&mut *tx).await?; }
+    for channel_id in &payload.channel_ids { sqlx::query("INSERT INTO user_channel_access (user_id, channel_id) VALUES ($1, $2) ON CONFLICT DO NOTHING").bind(id).bind(channel_id).execute(&mut *tx).await?; }
+    tx.commit().await?;
+    record_audit(&state.db, Some(auth_user.id), &auth_user.username, "user.access.update", "user", Some(&id.to_string()), "Memperbarui akses DVR/NVR dan channel", None).await;
+    Ok(Json(UserAccessResponse { device_ids: payload.device_ids, channel_ids: payload.channel_ids }))
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_users).post(create_user))
-        .route("/{id}", patch(update_user).delete(delete_user))
+        .route("/{id}", get(get_user_access).put(update_user_access).patch(update_user).delete(delete_user))
 }

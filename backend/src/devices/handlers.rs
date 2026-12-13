@@ -1,6 +1,6 @@
 use crate::{
     audit::record_audit,
-    auth::middleware::AuthUser,
+    auth::{access::can_access_device, middleware::AuthUser},
     crypto::encrypt_device_secret,
     devices::models::{
         CreateDeviceRequest, DeviceProtocol, DevicePublic, DeviceStatus, UpdateDeviceRequest,
@@ -74,7 +74,7 @@ impl From<DeviceRow> for DevicePublic {
 )]
 pub async fn list_devices(
     State(state): State<AppState>,
-    _auth_user: AuthUser,
+    auth_user: AuthUser,
 ) -> AppResult<Json<Vec<DevicePublic>>> {
     let rows = sqlx::query_as::<_, DeviceRow>(
         r#"
@@ -92,7 +92,13 @@ pub async fn list_devices(
     .fetch_all(&state.db)
     .await?;
 
-    Ok(Json(rows.into_iter().map(DevicePublic::from).collect()))
+    let mut visible = Vec::new();
+    for row in rows {
+        if can_access_device(&state, &auth_user, row.id).await? {
+            visible.push(DevicePublic::from(row));
+        }
+    }
+    Ok(Json(visible))
 }
 
 #[utoipa::path(
@@ -103,9 +109,10 @@ pub async fn list_devices(
 )]
 pub async fn get_device(
     State(state): State<AppState>,
-    _auth_user: AuthUser,
+    auth_user: AuthUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<DevicePublic>> {
+    if !can_access_device(&state, &auth_user, id).await? { return Err(AppError::Forbidden); }
     let row = sqlx::query_as::<_, DeviceRow>(
         r#"
         SELECT
