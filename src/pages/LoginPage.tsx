@@ -134,9 +134,9 @@ export function LoginPage() {
             logoDataUrl={logoDataUrl}
             appName={appName}
             accentColor={accentColor}
-            className="h-7 w-7"
+            className={logoDataUrl ? 'h-11 w-auto max-w-[220px]' : 'h-8 w-8'}
           />
-          <span className="text-lg font-bold tracking-tight">{appName}</span>
+          {!logoDataUrl && <span className="text-lg font-bold tracking-tight">{appName}</span>}
           <span className="ml-2 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-sky-300">
             VMS Console
           </span>
@@ -184,11 +184,13 @@ export function LoginPage() {
                 logoDataUrl={logoDataUrl}
                 appName={appName}
                 accentColor={accentColor}
-                className="h-6 w-6"
+                className={logoDataUrl ? 'h-10 w-auto max-w-[200px]' : 'h-8 w-8'}
               />
-              <span className="text-lg font-bold tracking-tight text-slate-100 truncate">
-                {appName}
-              </span>
+              {!logoDataUrl && (
+                <span className="text-lg font-bold tracking-tight text-slate-100 truncate">
+                  {appName}
+                </span>
+              )}
             </div>
 
           {needsSetup ? (

@@ -189,13 +189,24 @@ export function AppShell() {
     <div className="flex h-full flex-col bg-[#0E1218] border-r border-white/[0.08]">
       <div
         className={cn(
-          'flex h-12 items-center border-b border-white/[0.08]',
+          'flex h-14 items-center border-b border-white/[0.08]',
           compact ? 'justify-center px-2' : 'justify-between px-4',
         )}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <AppLogo logoDataUrl={logoDataUrl} appName={appName} accentColor={accentColor} />
-          {!compact && (
+          <AppLogo
+            logoDataUrl={logoDataUrl}
+            appName={appName}
+            accentColor={accentColor}
+            className={
+              compact
+                ? 'h-7 w-7'
+                : logoDataUrl
+                  ? 'h-9 w-auto max-w-[168px]'
+                  : 'h-7 w-7'
+            }
+          />
+          {!compact && !logoDataUrl && (
             <span className="text-sm font-bold tracking-tight text-slate-100 truncate">
               {appName}
             </span>

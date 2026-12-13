@@ -692,11 +692,13 @@ export function SettingsPage() {
                             logoDataUrl={effectiveLogo}
                             appName={effectiveAppName}
                             accentColor={validAccent}
-                            className={effectiveLogo ? 'h-6 w-6 bg-transparent' : 'h-4 w-4'}
+                            className={effectiveLogo ? 'h-7 w-auto max-w-[110px]' : 'h-5 w-5'}
                           />
-                          <span className="text-xs font-bold text-slate-100 truncate">
-                            {effectiveAppName}
-                          </span>
+                          {!effectiveLogo && (
+                            <span className="text-xs font-bold text-slate-100 truncate">
+                              {effectiveAppName}
+                            </span>
+                          )}
                         </div>
                         <div className="p-2 space-y-1 text-[11px]">
                           <div className="flex items-center gap-2 px-2 py-1.5 rounded text-slate-400">
@@ -770,12 +772,14 @@ export function SettingsPage() {
                             logoDataUrl={effectiveLogo}
                             appName={effectiveAppName}
                             accentColor={validAccent}
-                            className={effectiveLogo ? 'h-8 w-8 bg-transparent' : 'h-6 w-6'}
+                            className={effectiveLogo ? 'h-9 w-auto max-w-[140px]' : 'h-6 w-6'}
                           />
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-100 truncate">
-                              {effectiveAppName}
-                            </p>
+                            {!effectiveLogo && (
+                              <p className="text-xs font-bold text-slate-100 truncate">
+                                {effectiveAppName}
+                              </p>
+                            )}
                             <p className="text-[10px] text-slate-400 truncate">
                               Masuk ke konsol monitoring
                             </p>

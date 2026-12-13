@@ -27,7 +27,7 @@ export function AppLogo({
         alt={appName}
         referrerPolicy="no-referrer"
         onError={() => setImgError(true)}
-        className={cn('h-7 w-7 rounded object-contain shrink-0', className)}
+        className={cn('h-8 w-auto max-w-[160px] rounded object-contain shrink-0', className)}
       />
     );
   }
@@ -39,7 +39,7 @@ export function AppLogo({
       viewBox="0 0 32 32"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn('h-6 w-6 shrink-0', className)}
+      className={cn('h-7 w-7 shrink-0', className)}
       aria-hidden="true"
     >
       <rect
