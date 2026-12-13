@@ -687,7 +687,7 @@ export function SettingsPage() {
                     <div className="rounded-md border border-slate-800 bg-[#0B0F14] overflow-hidden grid grid-cols-12 min-h-[168px]">
                       {/* Mini Sidebar */}
                       <div className="col-span-5 bg-[#11161D] border-r border-slate-800/80 flex flex-col">
-                        <div className="h-11 px-3 border-b border-slate-800/80 flex items-center gap-2 min-w-0">
+                        <div className="h-11 px-3 border-b border-slate-800/80 flex items-center justify-center gap-2 min-w-0">
                           <AppLogo
                             logoDataUrl={effectiveLogo}
                             appName={effectiveAppName}

@@ -189,11 +189,11 @@ export function AppShell() {
     <div className="flex h-full flex-col bg-[#0E1218] border-r border-white/[0.08]">
       <div
         className={cn(
-          'flex h-14 items-center border-b border-white/[0.08]',
-          compact ? 'justify-center px-2' : 'justify-between px-4',
+          'relative flex h-14 items-center justify-center border-b border-white/[0.08]',
+          compact ? 'px-2' : 'px-4',
         )}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center justify-center gap-2.5 min-w-0">
           <AppLogo
             logoDataUrl={logoDataUrl}
             appName={appName}
@@ -215,7 +215,7 @@ export function AppShell() {
         <button
           type="button"
           onClick={() => setMobileNavOpen(false)}
-          className="lg:hidden rounded p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+          className="lg:hidden absolute right-3 rounded p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white"
           aria-label="Tutup navigasi"
         >
           <X className="h-4 w-4" />
