@@ -197,10 +197,14 @@ export function VideoTile({
         setStatusMessage('Beralih ke HLS...');
         hls = new Hls({
           lowLatencyMode: true,
-          backBufferLength: 10,
-          manifestLoadingMaxRetry: 6,
-          manifestLoadingRetryDelay: 1000,
-          manifestLoadingMaxRetryTimeout: 10000,
+          backBufferLength: 6,
+          maxBufferLength: 6,
+          maxMaxBufferLength: 12,
+          liveSyncDurationCount: 2,
+          liveMaxLatencyDurationCount: 4,
+          manifestLoadingMaxRetry: 10,
+          manifestLoadingRetryDelay: 350,
+          manifestLoadingMaxRetryTimeout: 8000,
           xhrSetup: (xhr) => {
             const tk = useAuthStore.getState().accessToken;
             if (tk) {
@@ -258,13 +262,19 @@ export function VideoTile({
       startHlsFallback(session.hls_url);
     };
 
-    void startPlayback();
+    const startDelayMs = retryTick === 0 ? Math.min(slotIndex * 150, 1800) : 0;
+    const startTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        void startPlayback();
+      }
+    }, startDelayMs);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(startTimer);
       cleanupMedia();
     };
-  }, [channel?.id, quality, retryTick]);
+  }, [channel?.id, quality, retryTick, slotIndex]);
 
   const handleSnapshot = async () => {
     if (!channel) return;

@@ -83,6 +83,7 @@ export function LiveViewPage() {
   const channelsQuery = useQuery({
     queryKey: ['live-channels'],
     queryFn: apiClient.listLiveChannels,
+    staleTime: 15_000,
   });
 
   const channels = channelsQuery.data ?? [];
