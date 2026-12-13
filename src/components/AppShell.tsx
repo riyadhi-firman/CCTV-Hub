@@ -53,8 +53,6 @@ export function AppShell() {
     staleTime: 60_000,
   });
   const appName = brandingQuery.data?.app_name || 'CCTV Hub';
-  const appSubtitle =
-    brandingQuery.data?.app_subtitle || 'Arsitektur Viewer-Only · Rekaman tersimpan di DVR/NVR';
   const logoDataUrl = brandingQuery.data?.logo_data_url ?? null;
   const accentColor = brandingQuery.data?.accent_color || '#3B82F6';
 
@@ -335,20 +333,21 @@ export function AppShell() {
               )}
             </button>
             <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
-              <span className="text-slate-500 hidden sm:inline truncate max-w-[140px]">
-                {appName}
-              </span>
-              <span className="text-slate-700 hidden sm:inline" aria-hidden="true">
-                /
-              </span>
+              {!logoDataUrl && (
+                <>
+                  <span className="text-slate-500 hidden sm:inline truncate max-w-[140px]">
+                    {appName}
+                  </span>
+                  <span className="text-slate-700 hidden sm:inline" aria-hidden="true">
+                    /
+                  </span>
+                </>
+              )}
               <h1 className="font-semibold text-slate-100 truncate">{activeTitle}</h1>
             </div>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <span className="hidden md:inline-block text-[11px] text-slate-500 truncate max-w-xs">
-              {appSubtitle}
-            </span>
             <div className="inline-flex items-center gap-1.5 rounded border border-white/[0.08] bg-[#0E1218] px-2 py-1 text-[11px] font-mono">
               <span
                 className={cn(

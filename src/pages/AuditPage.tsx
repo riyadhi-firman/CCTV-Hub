@@ -44,14 +44,14 @@ export function AuditPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-800 bg-[#11161D] p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 rounded border border-white/[0.08] bg-[#0E1218] p-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block">
           <span className="sr-only">Filter target</span>
-          <input value={targetFilter} onChange={(e) => setTargetFilter(e.target.value)} placeholder="Target (device, user...)" className="w-full rounded-md border border-slate-800 bg-[#0B0F14] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none" />
+          <input value={targetFilter} onChange={(e) => setTargetFilter(e.target.value)} placeholder="Target (device, user...)" className="w-full rounded border border-white/10 bg-[#07090D] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none" />
         </label>
         <label className="relative block">
           <Calendar className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-          <input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="w-full rounded-md border border-slate-800 bg-[#0B0F14] py-2 pl-9 pr-3 text-sm text-slate-100 focus:border-blue-500 focus:outline-none" />
+          <input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="w-full rounded border border-white/10 bg-[#07090D] py-2 pl-9 pr-3 text-sm text-slate-100 focus:border-sky-500 focus:outline-none" />
         </label>
         <label className="block">
           <span className="sr-only">Filter aksi</span>
@@ -62,7 +62,7 @@ export function AuditPage() {
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
               placeholder="Filter aksi (mis. device, user, ptz, auth)..."
-              className="w-full rounded-md border border-slate-800 bg-[#0B0F14] pl-9 pr-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+              className="w-full rounded border border-white/10 bg-[#07090D] pl-9 pr-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
             />
           </div>
         </label>
@@ -76,23 +76,23 @@ export function AuditPage() {
               value={actorFilter}
               onChange={(e) => setActorFilter(e.target.value)}
               placeholder="Filter username aktor (mis. admin)..."
-              className="w-full rounded-md border border-slate-800 bg-[#0B0F14] pl-9 pr-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+              className="w-full rounded border border-white/10 bg-[#07090D] pl-9 pr-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
             />
           </div>
         </label>
         <div className="flex items-center gap-2 lg:col-span-2">
           <div className="flex-1 text-xs text-slate-500">{entries.length} catatan ditemukan</div>
-          {(actionFilter || actorFilter || targetFilter || dateFilter) && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-md px-2 py-2 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"><X className="h-3.5 w-3.5" />Reset</button>}
+          {(actionFilter || actorFilter || targetFilter || dateFilter) && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded px-2 py-2 text-xs text-slate-400 hover:bg-white/[0.06] hover:text-white"><X className="h-3.5 w-3.5" />Reset</button>}
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4"><FileText className="h-4 w-4 text-blue-400" /><div className="mt-2 text-xl font-bold text-slate-100">{entries.length}</div><div className="text-xs text-slate-500">Total aktivitas</div></div>
-        <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4"><ShieldCheck className="h-4 w-4 text-emerald-400" /><div className="mt-2 text-xl font-bold text-slate-100">{new Set(entries.map((entry) => entry.actor_username)).size}</div><div className="text-xs text-slate-500">Aktor unik</div></div>
-        <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4"><Calendar className="h-4 w-4 text-amber-400" /><div className="mt-2 text-xl font-bold text-slate-100">{new Set(entries.map((entry) => entry.action)).size}</div><div className="text-xs text-slate-500">Jenis aksi</div></div>
+        <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4"><FileText className="h-4 w-4 text-sky-400" /><div className="mt-2 text-xl font-bold font-mono tabular-nums text-slate-100">{entries.length}</div><div className="text-xs text-slate-500">Total aktivitas</div></div>
+        <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4"><ShieldCheck className="h-4 w-4 text-emerald-400" /><div className="mt-2 text-xl font-bold font-mono tabular-nums text-slate-100">{new Set(entries.map((entry) => entry.actor_username)).size}</div><div className="text-xs text-slate-500">Aktor unik</div></div>
+        <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4"><Calendar className="h-4 w-4 text-amber-400" /><div className="mt-2 text-xl font-bold font-mono tabular-nums text-slate-100">{new Set(entries.map((entry) => entry.action)).size}</div><div className="text-xs text-slate-500">Jenis aksi</div></div>
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-[#11161D] overflow-hidden">
+      <div className="rounded border border-white/[0.08] bg-[#0E1218] overflow-hidden">
         {auditQuery.isLoading ? (
           <div className="p-6 text-sm text-slate-400">Memuat catatan audit...</div>
         ) : entries.length === 0 ? (

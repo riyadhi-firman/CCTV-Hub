@@ -365,17 +365,17 @@ export function SettingsPage() {
       </div>
 
       {settingsQuery.isLoading ? (
-        <div className="rounded-lg border border-slate-800 bg-[#11161D] p-8 text-sm text-slate-400">
+        <div className="rounded border border-white/[0.08] bg-[#0E1218] p-8 text-sm text-slate-400">
           Memuat konfigurasi aplikasi...
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Row 1: Identitas & Upload Logo Kustom (left) + Pratinjau Langsung Multi-Surface (right) */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
             {/* Panel 1: Editor Identitas & Upload Logo Kustom */}
-            <section className="xl:col-span-7 rounded-lg border border-slate-800 bg-[#11161D] p-6 space-y-5 flex flex-col justify-between">
+            <section className="xl:col-span-7 rounded border border-white/[0.08] bg-[#0E1218] p-5 space-y-5 flex flex-col justify-between">
               <div className="space-y-5">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
                   <div className="flex items-center gap-2">
                     <Palette className="h-4 w-4 text-blue-400" />
                     <h3 className="text-sm font-semibold text-slate-100">
@@ -622,9 +622,9 @@ export function SettingsPage() {
             </section>
 
             {/* Panel 2: Pratinjau Langsung Multi-Surface */}
-            <section className="xl:col-span-5 rounded-lg border border-slate-800 bg-[#11161D] p-6 flex flex-col justify-between gap-4">
+            <section className="xl:col-span-5 rounded border border-white/[0.08] bg-[#0E1218] p-5 flex flex-col justify-between gap-4">
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
                   <div className="flex items-center gap-2">
                     <Eye className="h-4 w-4 text-blue-400" />
                     <h3 className="text-sm font-semibold text-slate-100">
@@ -820,8 +820,8 @@ export function SettingsPage() {
           </div>
 
           {/* Row 2: Network Security Whitelist (ALLOWED_DEVICE_CIDRS) */}
-          <section className="rounded-lg border border-slate-800 bg-[#11161D] p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <section className="rounded border border-white/[0.08] bg-[#0E1218] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2">
                 <Shield className="h-4 w-4 text-blue-400" />
                 <h3 className="text-sm font-semibold text-slate-100">
@@ -898,8 +898,8 @@ export function SettingsPage() {
           </section>
 
           {/* Row 3: Telegram Bot Integration */}
-          <section className="rounded-lg border border-slate-800 bg-[#11161D] p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <section className="rounded border border-white/[0.08] bg-[#0E1218] p-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2">
                 <Bell className="h-4 w-4 text-blue-400" />
                 <h3 className="text-sm font-semibold text-slate-100">

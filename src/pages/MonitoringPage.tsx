@@ -163,8 +163,8 @@ export function MonitoringPage() {
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Perangkat Online</span>
             <Wifi className="h-4 w-4 text-emerald-400" />
@@ -175,7 +175,7 @@ export function MonitoringPage() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4">
+        <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Offline / Auth Error</span>
             <WifiOff className="h-4 w-4 text-red-400" />
@@ -190,7 +190,7 @@ export function MonitoringPage() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4">
+        <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>Event Belum Diakui</span>
             <Activity className="h-4 w-4 text-amber-400" />
@@ -207,8 +207,8 @@ export function MonitoringPage() {
       </div>
 
       {/* Device Health Status Table */}
-      <section className="rounded-lg border border-slate-800 bg-[#11161D] overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-[#0E1319]">
+      <section className="rounded border border-white/[0.08] bg-[#0E1218] overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-[#0B0E14]">
           <h3 className="text-sm font-semibold text-slate-200">Status Kesehatan DVR/NVR</h3>
           <span className="text-xs font-mono tabular-nums text-slate-400">
             {devices.length} perangkat
@@ -262,8 +262,8 @@ export function MonitoringPage() {
       </section>
 
       {/* Realtime Events Table */}
-      <section className="rounded-lg border border-slate-800 bg-[#11161D] overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-[#0E1319]">
+      <section className="rounded border border-white/[0.08] bg-[#0E1218] overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-[#0B0E14]">
           <h3 className="text-sm font-semibold text-slate-200">Log Event &amp; Peringatan</h3>
           <span className="text-xs font-mono tabular-nums text-slate-400">
             {events.length} event terbaru

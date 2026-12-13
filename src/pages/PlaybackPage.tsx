@@ -400,9 +400,9 @@ export function PlaybackPage() {
   const selectedChannel = channels.find((c) => c.id === selectedChannelId) ?? null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Query Controls */}
-      <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4">
+      <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4">
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_200px_auto] gap-4 items-end">
           <div className="space-y-1.5">
             <Label htmlFor="pb-channel">Kamera / Channel DVR/NVR</Label>
@@ -453,7 +453,7 @@ export function PlaybackPage() {
       </div>
 
       {/* Video Player Viewport */}
-      <div className="rounded-lg border border-slate-800 bg-[#11161D] overflow-hidden">
+      <div className="rounded border border-white/[0.08] bg-[#0E1218] overflow-hidden">
         <div className="relative aspect-video max-h-[58vh] w-full bg-black flex items-center justify-center">
           <video
             ref={videoRef}
@@ -526,7 +526,7 @@ export function PlaybackPage() {
         </div>
 
         {/* Transport & Speed Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-[#0E1319] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-[#0B0E14] px-4 py-3">
           <div className="flex items-center gap-2">
             <Button
               variant="secondary"
@@ -558,7 +558,7 @@ export function PlaybackPage() {
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-400">Kecepatan:</span>
             <div
-              className="inline-flex rounded-md border border-slate-800 bg-slate-950 p-1"
+              className="inline-flex rounded border border-white/10 bg-[#07090D] p-1"
               role="group"
               aria-label="Kecepatan pemutaran"
             >
@@ -570,7 +570,7 @@ export function PlaybackPage() {
                   className={cn(
                     'rounded px-2.5 py-1 text-xs font-mono tabular-nums transition-colors cursor-pointer',
                     speed === sp
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-sky-600 text-white'
                       : 'text-slate-400 hover:text-slate-100',
                   )}
                 >
@@ -583,7 +583,7 @@ export function PlaybackPage() {
       </div>
 
       {/* Interactive 24-Hour Timeline */}
-      <div className="rounded-lg border border-slate-800 bg-[#11161D] p-4 space-y-3">
+      <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4 space-y-3">
         <div className="flex items-center justify-between text-xs">
           <span className="font-medium text-slate-200">Timeline Interaktif 24 Jam (Klik untuk Seek)</span>
           <span className="font-mono tabular-nums text-slate-400">
@@ -652,8 +652,8 @@ export function PlaybackPage() {
       </div>
 
       {/* Segment List */}
-      <div className="rounded-lg border border-slate-800 bg-[#11161D] overflow-hidden">
-        <div className="border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+      <div className="rounded border border-white/[0.08] bg-[#0E1218] overflow-hidden">
+        <div className="border-b border-white/[0.08] px-4 py-3 flex items-center justify-between bg-[#0B0E14]">
           <h3 className="text-sm font-semibold text-slate-100">Daftar Segmen Rekaman</h3>
           <span className="text-xs font-mono tabular-nums text-slate-400">
             {segments.length} segmen
@@ -667,7 +667,7 @@ export function PlaybackPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800 bg-slate-950/60 text-slate-400">
+              <thead className="border-b border-white/[0.08] bg-[#07090D] text-slate-400">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Waktu Mulai</th>
                   <th className="px-4 py-2.5 font-medium">Waktu Selesai</th>

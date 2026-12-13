@@ -152,24 +152,24 @@ export function DevicesPage() {
       </div>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Ringkasan dashboard">
-        <div className="rounded-xl border border-slate-800 bg-[#11161D] p-4 sm:p-5">
+        <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4 sm:p-5">
           <div className="flex items-center justify-between text-slate-400"><span className="text-xs font-medium">Total DVR/NVR</span><HardDrive className="h-4 w-4" /></div>
-          <div className="mt-3 text-2xl font-bold text-slate-100 tabular-nums">{counts.total}</div>
+          <div className="mt-3 text-2xl font-bold font-mono text-slate-100 tabular-nums">{counts.total}</div>
           <div className="mt-1 text-xs text-slate-500">Perangkat terdaftar</div>
         </div>
-        <div className="rounded-xl border border-emerald-900/50 bg-emerald-950/20 p-4 sm:p-5">
+        <div className="rounded border border-emerald-500/25 bg-emerald-950/20 p-4 sm:p-5">
           <div className="flex items-center justify-between text-emerald-400"><span className="text-xs font-medium">Online</span><CheckCircle2 className="h-4 w-4" /></div>
-          <div className="mt-3 text-2xl font-bold text-emerald-300 tabular-nums">{counts.online}</div>
+          <div className="mt-3 text-2xl font-bold font-mono text-emerald-300 tabular-nums">{counts.online}</div>
           <div className="mt-1 text-xs text-slate-500">Koneksi aktif</div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-[#11161D] p-4 sm:p-5">
-          <div className="flex items-center justify-between text-blue-400"><span className="text-xs font-medium">Channel Kamera</span><Camera className="h-4 w-4" /></div>
-          <div className="mt-3 text-2xl font-bold text-slate-100 tabular-nums">{counts.channels}</div>
+        <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4 sm:p-5">
+          <div className="flex items-center justify-between text-sky-400"><span className="text-xs font-medium">Channel Kamera</span><Camera className="h-4 w-4" /></div>
+          <div className="mt-3 text-2xl font-bold font-mono text-slate-100 tabular-nums">{counts.channels}</div>
           <div className="mt-1 text-xs text-slate-500">Channel terdeteksi</div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-[#11161D] p-4 sm:p-5">
+        <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4 sm:p-5">
           <div className="flex items-center justify-between text-slate-400"><span className="text-xs font-medium">Perlu Perhatian</span><ShieldCheck className="h-4 w-4" /></div>
-          <div className="mt-3 text-2xl font-bold text-amber-300 tabular-nums">{Math.max(0, counts.total - counts.online)}</div>
+          <div className="mt-3 text-2xl font-bold font-mono text-amber-300 tabular-nums">{Math.max(0, counts.total - counts.online)}</div>
           <div className="mt-1 text-xs text-slate-500">Offline atau belum diuji</div>
         </div>
       </section>
@@ -182,11 +182,11 @@ export function DevicesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama perangkat, IP host, atau merek..."
-            className="pl-9 bg-[#11161D]"
+            className="pl-9 bg-[#0E1218]"
           />
         </div>
 
-        <div className="flex items-center gap-1 rounded-md border border-slate-800 bg-[#11161D] p-1">
+        <div className="flex items-center gap-1 rounded border border-white/[0.08] bg-[#0E1218] p-1">
           {(
             [
               { id: 'all', label: 'Semua' },
@@ -212,7 +212,7 @@ export function DevicesPage() {
       </div>
 
       {/* Main Devices Table */}
-      <div className="rounded-lg border border-slate-800 bg-[#11161D] overflow-hidden">
+      <div className="rounded border border-white/[0.08] bg-[#0E1218] overflow-hidden">
         {devicesQuery.isLoading ? (
           <div className="p-6 space-y-3">
             {[1, 2, 3].map((row) => (

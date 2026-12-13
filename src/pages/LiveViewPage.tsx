@@ -7,11 +7,14 @@ import {
   Grid3x3,
   HardDrive,
   LayoutGrid,
+  Maximize2,
+  Minimize2,
   Move,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
   Search,
+  Sparkles,
   Square,
   Trash2,
 } from 'lucide-react';
@@ -62,8 +65,18 @@ export function LiveViewPage() {
   const [layout, setLayout] = useState<PersistedLiveLayout>(loadInitialLayout);
   const [focusedSlot, setFocusedSlot] = useState(0);
   const [fullscreenSlot, setFullscreenSlot] = useState<number | null>(null);
+  const [theaterMode, setTheaterMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [treeOpen, setTreeOpen] = useState(true);
+
+  useEffect(() => {
+    if (!theaterMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTheaterMode(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [theaterMode]);
 
   const brandingQuery = useQuery({
     queryKey: ['public-settings'],
@@ -199,6 +212,25 @@ export function LiveViewPage() {
     }));
   };
 
+  const handleAutoFill = () => {
+    if (channels.length === 0) return;
+    setLayout((prev) => {
+      const nextSlots = [...prev.slots];
+      const used = new Set(nextSlots.slice(0, prev.gridSize).filter((id): id is string => Boolean(id)));
+      const ordered = [...channels].sort((a, b) =>
+        a.device_status === 'online' && b.device_status !== 'online' ? -1 : 0,
+      );
+      const candidates = ordered.filter((ch) => !used.has(ch.id));
+      let cIdx = 0;
+      for (let i = 0; i < prev.gridSize && cIdx < candidates.length; i++) {
+        if (!nextSlots[i]) {
+          nextSlots[i] = candidates[cIdx++].id;
+        }
+      }
+      return { ...prev, slots: nextSlots };
+    });
+  };
+
   const gridColsClass =
     layout.gridSize === 1
       ? 'grid-cols-1'
@@ -210,7 +242,12 @@ export function LiveViewPage() {
 
 
   return (
-    <div className="space-y-3">
+    <div
+      className={cn(
+        'space-y-3',
+        theaterMode && 'fixed inset-0 z-50 bg-[#07090D] p-3 overflow-y-auto',
+      )}
+    >
       {/* Compact Matrix Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/[0.08] bg-[#0E1218] px-3 py-2">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -266,6 +303,17 @@ export function LiveViewPage() {
           <Button
             variant="outline"
             size="sm"
+            onClick={handleAutoFill}
+            disabled={channels.length === 0}
+            title="Isi slot kosong dengan kamera tersedia"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Isi Otomatis
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => channelsQuery.refetch()}
             disabled={channelsQuery.isFetching}
           >
@@ -276,6 +324,22 @@ export function LiveViewPage() {
           <Button variant="outline" size="sm" onClick={handleClearAll}>
             <Trash2 className="h-3.5 w-3.5" />
             Kosongkan Grid
+          </Button>
+
+          <Button
+            variant={theaterMode ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setTheaterMode((v) => !v)}
+            title={theaterMode ? 'Keluar layar penuh (Esc)' : 'Layar penuh konsol'}
+          >
+            {theaterMode ? (
+              <Minimize2 className="h-3.5 w-3.5" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden sm:inline">
+              {theaterMode ? 'Keluar Penuh' : 'Layar Penuh'}
+            </span>
           </Button>
         </div>
       </div>

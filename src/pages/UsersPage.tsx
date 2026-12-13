@@ -172,18 +172,18 @@ export function UsersPage() {
         </Button>
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-[#11161D] overflow-hidden">
+      <div className="rounded border border-white/[0.08] bg-[#0E1218] overflow-hidden">
         {usersQuery.isLoading ? (
           <div className="p-6 space-y-3">
             {[1, 2].map((i) => (
-              <div key={i} className="h-11 rounded bg-slate-800/50 animate-pulse" />
+              <div key={i} className="h-11 rounded bg-white/[0.05] animate-pulse" />
             ))}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-800 text-xs font-medium text-slate-400 bg-[#0E1319]">
+                <tr className="border-b border-white/[0.08] text-xs font-medium text-slate-400 bg-[#0B0E14]">
                   <th className="py-3 px-4">Nama & Username</th>
                   <th className="py-3 px-4">Peran</th>
                   <th className="py-3 px-4">Status Akun</th>
