@@ -8,6 +8,8 @@ import {
   HardDrive,
   LayoutGrid,
   Move,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Search,
   Square,
@@ -61,6 +63,7 @@ export function LiveViewPage() {
   const [focusedSlot, setFocusedSlot] = useState(0);
   const [fullscreenSlot, setFullscreenSlot] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [treeOpen, setTreeOpen] = useState(true);
 
   const brandingQuery = useQuery({
     queryKey: ['public-settings'],
@@ -207,29 +210,40 @@ export function LiveViewPage() {
 
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#11161D] px-4 py-3">
-        <div>
-          <h2 className="text-base font-semibold text-slate-100">Live View Multi-Kamera</h2>
-          <p className="text-xs text-slate-400">
-            Sub stream aktif di mode grid · Main stream otomatis saat layar penuh · Satu koneksi RTSP shared via MediaMTX
-          </p>
+    <div className="space-y-3">
+      {/* Compact Matrix Control Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/[0.08] bg-[#0E1218] px-3 py-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setTreeOpen((v) => !v)}
+            title={treeOpen ? 'Sembunyikan daftar kamera' : 'Tampilkan daftar kamera'}
+          >
+            {treeOpen ? (
+              <PanelLeftClose className="h-3.5 w-3.5" />
+            ) : (
+              <PanelLeftOpen className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden sm:inline">Kamera</span>
+          </Button>
+          <span className="hidden md:inline text-xs text-slate-500 truncate">
+            Grid: Sub Stream · Layar Penuh: Main Stream · Shared MediaMTX
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Grid selector */}
           <div
-            className="inline-flex rounded-md border border-slate-800 bg-slate-950 p-1"
+            className="inline-flex rounded border border-white/10 bg-[#07090D] p-0.5"
             role="group"
             aria-label="Pilih tata letak grid kamera"
           >
             {(
               [
-                { size: 1, label: '1', icon: Square },
-                { size: 4, label: '4', icon: Grid2x2 },
-                { size: 9, label: '9', icon: Grid3x3 },
-                { size: 16, label: '16', icon: LayoutGrid },
+                { size: 1, label: '1x1', icon: Square },
+                { size: 4, label: '2x2', icon: Grid2x2 },
+                { size: 9, label: '3x3', icon: Grid3x3 },
+                { size: 16, label: '4x4', icon: LayoutGrid },
               ] as const
             ).map(({ size, label, icon: Icon }) => (
               <button
@@ -237,13 +251,13 @@ export function LiveViewPage() {
                 type="button"
                 onClick={() => handleGridChange(size)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer font-mono tabular-nums',
+                  'inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors cursor-pointer font-mono tabular-nums',
                   layout.gridSize === size && fullscreenSlot === null
-                    ? 'bg-blue-600 text-white'
+                    ? 'bg-sky-600 text-white'
                     : 'text-slate-400 hover:text-slate-100',
                 )}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-3 w-3" />
                 {label}
               </button>
             ))}
@@ -266,10 +280,15 @@ export function LiveViewPage() {
         </div>
       </div>
 
-      {/* Main Split Workspace: Left Camera Tree + Right Video Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)] gap-4 items-start">
-        {/* Camera Selector Sidebar */}
-        <aside className="rounded-lg border border-slate-800 bg-[#11161D] p-3 space-y-3">
+      {/* Main Split Workspace: Collapsible Camera Tree + Video Matrix */}
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-3 items-start',
+          treeOpen && 'xl:grid-cols-[260px_minmax(0,1fr)]',
+        )}
+      >
+        {treeOpen && (
+          <aside className="rounded border border-white/[0.08] bg-[#0E1218] p-2.5 space-y-2.5">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
             <Input
@@ -324,10 +343,10 @@ export function LiveViewPage() {
                           }}
                           onClick={() => assignChannelToSlot(ch.id)}
                           className={cn(
-                            'w-full flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-left text-xs transition-colors cursor-pointer',
+                            'w-full flex items-center justify-between gap-2 rounded border px-2 py-1.5 text-left text-xs transition-colors cursor-pointer',
                             assignedIdx !== -1
-                              ? 'border-blue-500/40 bg-blue-950/20 text-slate-100'
-                              : 'border-transparent bg-slate-950/60 text-slate-300 hover:border-slate-800 hover:bg-slate-900',
+                              ? 'border-sky-500/40 bg-sky-500/10 text-slate-100'
+                              : 'border-transparent bg-[#090C11] text-slate-300 hover:border-white/10 hover:bg-white/[0.04]',
                           )}
                         >
                           <div className="flex items-center gap-2 min-w-0">
@@ -360,6 +379,7 @@ export function LiveViewPage() {
             </div>
           )}
         </aside>
+        )}
 
         {/* Keep all tiles mounted; fullscreen changes layout without destroying media elements. */}
         <section className="min-w-0">

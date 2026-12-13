@@ -10,6 +10,8 @@ import {
   Download,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   Users,
   X,
@@ -35,6 +37,8 @@ export function AppShell() {
   const location = useLocation();
   const queryClient = useQueryClient();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [wsConnected, setWsConnected] = useState(false);
 
   const unackEventsQuery = useQuery({
     queryKey: ['events', 'unread-count'],
@@ -72,6 +76,7 @@ export function AppShell() {
 
       ws.onopen = () => {
         attempt = 0;
+        setWsConnected(true);
       };
 
       ws.onmessage = (msg) => {
@@ -91,6 +96,7 @@ export function AppShell() {
       };
 
       ws.onclose = () => {
+        setWsConnected(false);
         if (cancelled) return;
         const delayMs = Math.min(30_000, 1500 * Math.pow(2, attempt));
         attempt = Math.min(attempt + 1, 4);
@@ -126,142 +132,236 @@ export function AppShell() {
     }
   };
 
-  const navItems = [
-    { to: '/devices', label: 'Perangkat DVR/NVR', icon: HardDrive },
+  const opsItems = [
     { to: '/live', label: 'Live View', icon: Camera },
-    { to: '/playback', label: 'Playback Rekaman', icon: Film },
+    { to: '/playback', label: 'Playback', icon: Film },
+    { to: '/devices', label: 'Perangkat DVR/NVR', icon: HardDrive },
     { to: '/monitoring', label: 'Monitoring & Event', icon: Activity, count: unackCount },
-    ...(user?.role === 'admin'
+  ];
+  const adminItems =
+    user?.role === 'admin'
       ? [
           { to: '/users', label: 'Manajemen User', icon: Users },
           { to: '/audit', label: 'Audit Log', icon: FileText },
-          { to: '/settings', label: 'Pengaturan Aplikasi', icon: Settings },
+          { to: '/settings', label: 'Pengaturan', icon: Settings },
         ]
-      : []),
-  ];
+      : [];
+  const navItems = [...opsItems, ...adminItems];
 
   const activeTitle =
     navItems.find((item) => location.pathname.startsWith(item.to))?.label ?? appName;
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#11161D] border-r border-slate-800/80">
-      <div className="flex h-16 items-center justify-between px-5 border-b border-slate-800/80">
+  const renderNavLink = (
+    item: { to: string; label: string; icon: React.ComponentType<{ className?: string }>; count?: number },
+    compact: boolean,
+  ) => {
+    const Icon = item.icon;
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        title={compact ? item.label : undefined}
+        onClick={() => setMobileNavOpen(false)}
+        className={({ isActive }) =>
+          cn(
+            'group relative flex items-center justify-between gap-2 px-3 py-2 text-[13px] font-medium transition-colors duration-150 whitespace-nowrap border-l-2',
+            compact && 'justify-center px-0',
+            isActive
+              ? 'border-sky-400 bg-white/[0.05] text-white'
+              : 'border-transparent text-slate-400 hover:bg-white/[0.03] hover:text-slate-100',
+          )
+        }
+      >
+        <span className={cn('flex items-center gap-2.5 min-w-0', compact && 'justify-center')}>
+          <Icon className="h-4 w-4 shrink-0" />
+          {!compact && <span className="truncate">{item.label}</span>}
+        </span>
+        {!compact && typeof item.count === 'number' && item.count > 0 && (
+          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-mono tabular-nums text-amber-300 shrink-0">
+            {item.count}
+          </span>
+        )}
+      </NavLink>
+    );
+  };
+
+  const sidebarContent = (compact: boolean) => (
+    <div className="flex h-full flex-col bg-[#0E1218] border-r border-white/[0.08]">
+      <div
+        className={cn(
+          'flex h-12 items-center border-b border-white/[0.08]',
+          compact ? 'justify-center px-2' : 'justify-between px-4',
+        )}
+      >
         <div className="flex items-center gap-2.5 min-w-0">
           <AppLogo logoDataUrl={logoDataUrl} appName={appName} accentColor={accentColor} />
-          <span className="text-base font-bold tracking-tight text-slate-100 truncate">
-            {appName}
-          </span>
+          {!compact && (
+            <span className="text-sm font-bold tracking-tight text-slate-100 truncate">
+              {appName}
+            </span>
+          )}
         </div>
         <button
           type="button"
           onClick={() => setMobileNavOpen(false)}
-          className="lg:hidden rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+          className="lg:hidden rounded p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white"
           aria-label="Tutup navigasi"
         >
-          <X className="h-5 w-5" />
+          <X className="h-4 w-4" />
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Navigasi Utama">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={() => setMobileNavOpen(false)}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center justify-between gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 whitespace-nowrap',
-                  isActive
-                    ? 'bg-blue-600/15 text-blue-400'
-                    : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-100',
-                )
-              }
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {typeof item.count === 'number' && item.count > 0 && (
-                <span className="text-xs font-mono tabular-nums text-amber-400 shrink-0">
-                  {item.count}
-                </span>
-              )}
-            </NavLink>
-          );
-        })}
-        <a
-          href="/downloads/CCTV-Hub-flutter.apk?v=3"
-          download="CCTV-Hub-flutter.apk"
-          className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 transition-colors"
-        >
-          <Download className="h-4 w-4 shrink-0" />
-          <span>Download APK Android</span>
-        </a>
+      <nav className="flex-1 overflow-y-auto py-3 space-y-4" aria-label="Navigasi Utama">
+        <div className="space-y-0.5">
+          {!compact && (
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+              Operasional
+            </p>
+          )}
+          {opsItems.map((item) => renderNavLink(item, compact))}
+        </div>
+
+        {adminItems.length > 0 && (
+          <div className="space-y-0.5">
+            {!compact && (
+              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                Sistem
+              </p>
+            )}
+            {adminItems.map((item) => renderNavLink(item, compact))}
+          </div>
+        )}
+
+        <div className="pt-2 border-t border-white/[0.06]">
+          <a
+            href="/downloads/CCTV-Hub-flutter.apk?v=14"
+            download="CCTV-Hub-flutter.apk"
+            title={compact ? 'Download APK Android' : undefined}
+            className={cn(
+              'flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-slate-400 hover:bg-white/[0.03] hover:text-slate-100 transition-colors border-l-2 border-transparent',
+              compact && 'justify-center px-0',
+            )}
+          >
+            <Download className="h-4 w-4 shrink-0" />
+            {!compact && <span className="truncate">APK Android</span>}
+          </a>
+        </div>
       </nav>
 
-      <div className="border-t border-slate-800/80 p-4">
-        <div className="mb-3">
-          <p className="text-sm font-medium text-slate-100 truncate">
-            {user?.display_name ?? 'Pengguna'}
-          </p>
-          <p className="text-xs text-slate-400 truncate">
-            {user?.username} <span aria-hidden="true">·</span>{' '}
-            {ROLE_LABELS[user?.role ?? 'viewer'] ?? user?.role}
-          </p>
-        </div>
+      <div className="border-t border-white/[0.08] p-3">
+        {!compact && (
+          <div className="mb-2.5 px-1">
+            <p className="text-xs font-semibold text-slate-100 truncate">
+              {user?.display_name ?? 'Pengguna'}
+            </p>
+            <p className="text-[11px] font-mono text-slate-500 truncate">
+              {user?.username} · {ROLE_LABELS[user?.role ?? 'viewer'] ?? user?.role}
+            </p>
+          </div>
+        )}
         <button
           type="button"
           onClick={handleLogout}
-          className="flex w-full items-center gap-2 rounded-md border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"
+          title={compact ? 'Keluar' : undefined}
+          className={cn(
+            'flex w-full items-center gap-2 rounded border border-white/10 bg-[#090C11] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] hover:text-white transition-colors cursor-pointer',
+            compact && 'justify-center px-0',
+          )}
         >
           <LogOut className="h-3.5 w-3.5 shrink-0" />
-          <span>Keluar</span>
+          {!compact && <span>Keluar</span>}
         </button>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] text-slate-100 flex">
-      {/* Desktop Sidebar (240px) */}
-      <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-screen">
-        {sidebarContent}
+    <div className="min-h-screen bg-[#07090D] text-slate-100 flex">
+      {/* Desktop Rail */}
+      <aside
+        className={cn(
+          'hidden lg:block shrink-0 sticky top-0 h-screen transition-[width] duration-150',
+          railCollapsed ? 'w-14' : 'w-56',
+        )}
+      >
+        {sidebarContent(railCollapsed)}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/70" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />
-          <aside className="relative z-10 w-64 h-full">{sidebarContent}</aside>
+          <div
+            className="fixed inset-0 bg-black/75"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 w-60 h-full">{sidebarContent(false)}</aside>
         </div>
       )}
 
       {/* Main Content Viewport */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="min-h-16 border-b border-slate-800/80 bg-[#0B0F14]/95 px-3 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
-            <button type="button" onClick={() => setMobileNavOpen(true)} className="lg:hidden rounded-md p-2 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Buka navigasi">
-              <Menu className="h-5 w-5" />
+        <header className="h-12 border-b border-white/[0.08] bg-[#0B0E14]/95 backdrop-blur-sm px-3 sm:px-5 flex items-center justify-between gap-3 sticky top-0 z-30">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="lg:hidden rounded p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+              aria-label="Buka navigasi"
+            >
+              <Menu className="h-4 w-4" />
             </button>
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-500 hidden sm:inline truncate max-w-[160px]">
+            <button
+              type="button"
+              onClick={() => setRailCollapsed((v) => !v)}
+              className="hidden lg:inline-flex rounded p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white cursor-pointer"
+              aria-label={railCollapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
+            >
+              {railCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
+            <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
+              <span className="text-slate-500 hidden sm:inline truncate max-w-[140px]">
                 {appName}
               </span>
-              <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
+              <span className="text-slate-700 hidden sm:inline" aria-hidden="true">
                 /
               </span>
               <h1 className="font-semibold text-slate-100 truncate">{activeTitle}</h1>
             </div>
           </div>
 
-          <div className="text-xs text-slate-400 hidden md:block truncate max-w-md">
-            {appSubtitle}
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="hidden md:inline-block text-[11px] text-slate-500 truncate max-w-xs">
+              {appSubtitle}
+            </span>
+            <div className="inline-flex items-center gap-1.5 rounded border border-white/[0.08] bg-[#0E1218] px-2 py-1 text-[11px] font-mono">
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full',
+                  wsConnected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500',
+                )}
+              />
+              <span className={wsConnected ? 'text-emerald-400' : 'text-slate-400'}>
+                {wsConnected ? 'WS LIVE' : 'OFFLINE'}
+              </span>
+            </div>
+            {unackCount > 0 && (
+              <NavLink
+                to="/monitoring"
+                className="inline-flex items-center gap-1.5 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] font-mono text-amber-300 hover:bg-amber-500/20"
+              >
+                <Activity className="h-3 w-3" />
+                <span>{unackCount}</span>
+              </NavLink>
+            )}
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-5 max-w-[1680px] w-full mx-auto">
           <Outlet />
         </main>
       </div>

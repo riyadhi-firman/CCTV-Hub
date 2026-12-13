@@ -7,21 +7,21 @@ import { Check, ChevronDown, X } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-md text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
   {
     variants: {
       variant: {
-        default: 'bg-blue-600 text-white hover:bg-blue-500',
-        secondary: 'bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-700',
+        default: 'bg-sky-600 text-white hover:bg-sky-500',
+        secondary: 'bg-white/[0.06] text-slate-100 hover:bg-white/[0.11] border border-white/10',
         outline:
-          'border border-slate-700 bg-transparent text-slate-200 hover:bg-slate-800/70 hover:text-white',
-        ghost: 'text-slate-300 hover:bg-slate-800/70 hover:text-white',
+          'border border-white/10 bg-transparent text-slate-200 hover:bg-white/[0.06] hover:text-white',
+        ghost: 'text-slate-300 hover:bg-white/[0.06] hover:text-white',
         destructive: 'bg-red-600 text-white hover:bg-red-500',
       },
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-8 px-3 text-xs',
-        icon: 'h-9 w-9',
+        default: 'h-9 px-3.5 py-2',
+        sm: 'h-8 px-2.5 text-xs',
+        icon: 'h-8 w-8',
       },
     },
     defaultVariants: {
@@ -54,7 +54,7 @@ export const Input = React.forwardRef<
     type={type}
     ref={ref}
     className={cn(
-      'flex h-10 w-full rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50',
+      'flex h-9 w-full rounded border border-white/10 bg-[#090C11] px-3 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus-visible:outline-none focus-visible:border-sky-400 focus-visible:ring-1 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-50',
       className,
     )}
     {...props}
@@ -85,10 +85,10 @@ export function DialogContent({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/75 backdrop-blur-[2px]" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px]" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg border border-slate-800 bg-[#11161D] p-6 shadow-2xl focus:outline-none',
+          'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-md border border-white/10 bg-[#0E1218] p-5 shadow-2xl focus:outline-none',
           className,
         )}
         {...props}

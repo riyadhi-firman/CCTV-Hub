@@ -117,22 +117,79 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md rounded-lg border border-slate-800 bg-[#11161D] p-8">
-        <div className="mb-6">
-            <div className="flex items-center gap-2 mb-3">
-            <div className="flex items-center gap-2.5 min-w-0">
+    <div className="min-h-screen bg-[#07090D] text-slate-100 grid lg:grid-cols-[1.1fr_0.9fr]">
+      {/* Left Control-Room Telemetry Panel */}
+      <div className="hidden lg:flex flex-col justify-between border-r border-white/[0.08] bg-[#0B0E14] p-12 relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-20"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)',
+            backgroundSize: '36px 36px',
+          }}
+        />
+        <div className="relative z-10 flex items-center gap-3">
+          <AppLogo
+            logoDataUrl={logoDataUrl}
+            appName={appName}
+            accentColor={accentColor}
+            className="h-7 w-7"
+          />
+          <span className="text-lg font-bold tracking-tight">{appName}</span>
+          <span className="ml-2 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-sky-300">
+            VMS Console
+          </span>
+        </div>
+
+        <div className="relative z-10 max-w-md space-y-5">
+          <h2 className="text-3xl font-bold tracking-tight text-white leading-tight">
+            Pemantauan DVR &amp; NVR Terpusat Tanpa Duplikasi Rekaman
+          </h2>
+          <p className="text-sm text-slate-400 leading-relaxed">
+            Akses live multi-kamera, kontrol PTZ, playback segmen langsung dari penyimpanan
+            NVR/DVR, dan notifikasi event real-time dalam satu konsol operator.
+          </p>
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            {[
+              ['Protokol', 'ONVIF · ISAPI · Dahua · RTSP'],
+              ['Streaming', 'MediaMTX HLS · AAC Audio'],
+              ['Keamanan', 'JWT + RBAC · AES-256-GCM'],
+              ['Arsitektur', 'Viewer-Only · Zero Disk Rec'],
+            ].map(([k, v]) => (
+              <div
+                key={k}
+                className="rounded border border-white/[0.08] bg-[#0E1218]/90 px-3.5 py-2.5"
+              >
+                <p className="text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                  {k}
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-slate-200">{v}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <p className="relative z-10 text-xs font-mono text-slate-500">
+          {appName} · Operator Surveillance Terminal
+        </p>
+      </div>
+
+      {/* Right Authentication Panel */}
+      <div className="flex items-center justify-center px-6 py-12">
+        <div className="w-full max-w-sm">
+          <div className="mb-7">
+            <div className="flex items-center gap-2.5 mb-5 lg:hidden">
               <AppLogo
                 logoDataUrl={logoDataUrl}
                 appName={appName}
                 accentColor={accentColor}
                 className="h-6 w-6"
               />
-              <span className="text-xl font-bold tracking-tight text-slate-100 truncate">
+              <span className="text-lg font-bold tracking-tight text-slate-100 truncate">
                 {appName}
               </span>
             </div>
-          </div>
 
           {needsSetup ? (
             <>
@@ -275,6 +332,7 @@ export function LoginPage() {
             </Button>
           </form>
         )}
+        </div>
       </div>
     </div>
   );
