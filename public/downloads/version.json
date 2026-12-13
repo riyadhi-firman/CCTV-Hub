@@ -1,6 +1,6 @@
 {
-  "version": "1.1.1",
-  "build": 12,
+  "version": "1.1.2",
+  "build": 13,
   "apk_url": "/downloads/CCTV-Hub-flutter.apk",
-  "notes": "Fix PlatformException(VideoError) pada live HLS Android (warm-up manifest, VideoFormat.hls, retry, dan forward query LL-HLS)."
+  "notes": "Tambah timeline 24 jam interaktif (ketuk/geser) di Playback dan scrubber slider + tombol -10d/+10d di pemutar video."
 }

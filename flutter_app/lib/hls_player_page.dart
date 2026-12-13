@@ -18,6 +18,8 @@ class HlsPlayerPage extends StatefulWidget {
     this.initialQuality = 'main',
     this.isPlayback = false,
     this.fullscreen = false,
+    this.playbackStart,
+    this.playbackEnd,
   });
   final CctvApi api;
   final String title;
@@ -29,6 +31,8 @@ class HlsPlayerPage extends StatefulWidget {
   final String initialQuality;
   final bool isPlayback;
   final bool fullscreen;
+  final DateTime? playbackStart;
+  final DateTime? playbackEnd;
 
   @override
   State<HlsPlayerPage> createState() => _HlsPlayerPageState();
@@ -186,6 +190,185 @@ class _HlsPlayerPageState extends State<HlsPlayerPage> {
     super.dispose();
   }
 
+  String _fmtDur(Duration d) {
+    final total = d.inSeconds.clamp(0, 864000);
+    final h = total ~/ 3600;
+    final m = (total % 3600) ~/ 60;
+    final s = total % 60;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return h > 0 ? '${two(h)}:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
+  }
+
+  String _fmtClock(DateTime dt) {
+    final local = dt.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
+  }
+
+  Widget _buildControlBar(VideoPlayerController? ctrl, bool initialized) {
+    Widget buildContent(VideoPlayerValue? val) {
+      final pos = val?.position ?? Duration.zero;
+      final mediaDur = val?.duration ?? Duration.zero;
+      final expectedDur = (widget.playbackStart != null && widget.playbackEnd != null)
+          ? widget.playbackEnd!.difference(widget.playbackStart!)
+          : Duration.zero;
+      final effectiveDur = mediaDur > Duration.zero ? mediaDur : expectedDur;
+      final maxMs = effectiveDur.inMilliseconds > 0
+          ? effectiveDur.inMilliseconds.toDouble()
+          : 1.0;
+      final posMs = pos.inMilliseconds.clamp(0, maxMs.toInt()).toDouble();
+
+      final leftLabel = widget.playbackStart != null
+          ? _fmtClock(widget.playbackStart!.add(pos))
+          : _fmtDur(pos);
+      final rightLabel = widget.playbackEnd != null
+          ? _fmtClock(widget.playbackEnd!)
+          : _fmtDur(effectiveDur);
+
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: .72),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.isPlayback && initialized) ...[
+              Row(
+                children: [
+                  Text(
+                    leftLabel,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Colors.white70,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 3,
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 6,
+                        ),
+                        overlayShape: const RoundSliderOverlayShape(
+                          overlayRadius: 12,
+                        ),
+                        activeTrackColor: accent,
+                        inactiveTrackColor: Colors.white24,
+                        thumbColor: Colors.white,
+                      ),
+                      child: Slider(
+                        value: posMs,
+                        min: 0,
+                        max: maxMs,
+                        onChanged: effectiveDur > Duration.zero
+                            ? (v) => ctrl?.seekTo(
+                                Duration(milliseconds: v.round()),
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    rightLabel,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Colors.white70,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            Row(
+              children: [
+                IconButton(
+                  onPressed: !initialized || ctrl == null
+                      ? null
+                      : () async {
+                          if (ctrl.value.isPlaying) {
+                            await ctrl.pause();
+                          } else {
+                            await ctrl.play();
+                          }
+                          if (mounted) setState(() {});
+                        },
+                  icon: Icon(
+                    initialized && (val?.isPlaying ?? false)
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                  ),
+                ),
+                if (widget.isPlayback) ...[
+                  IconButton(
+                    tooltip: 'Mundur 10 detik',
+                    onPressed: !initialized || ctrl == null
+                        ? null
+                        : () {
+                            final next = pos - const Duration(seconds: 10);
+                            ctrl.seekTo(
+                              next < Duration.zero ? Duration.zero : next,
+                            );
+                          },
+                    icon: const Icon(Icons.replay_10_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Maju 10 detik',
+                    onPressed: !initialized || ctrl == null
+                        ? null
+                        : () {
+                            final next = pos + const Duration(seconds: 10);
+                            final capped = effectiveDur > Duration.zero &&
+                                    next > effectiveDur
+                                ? effectiveDur
+                                : next;
+                            ctrl.seekTo(capped);
+                          },
+                    icon: const Icon(Icons.forward_10_rounded),
+                  ),
+                ],
+                IconButton(
+                  onPressed: !initialized || ctrl == null
+                      ? null
+                      : () async {
+                          muted = !muted;
+                          await ctrl.setVolume(muted ? 0 : 1);
+                          if (mounted) setState(() {});
+                        },
+                  icon: Icon(
+                    muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: isLandscape ? 'Keluar fullscreen' : 'Fullscreen',
+                  onPressed: () async {
+                    final next = !isLandscape;
+                    setState(() => isLandscape = next);
+                    await _applyOrientation(next);
+                  },
+                  icon: Icon(
+                    isLandscape
+                        ? Icons.fullscreen_exit_rounded
+                        : Icons.fullscreen_rounded,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (ctrl == null || !initialized) return buildContent(null);
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: ctrl,
+      builder: (_, val, _) => buildContent(val),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ctrl = controller;
@@ -293,65 +476,7 @@ class _HlsPlayerPageState extends State<HlsPlayerPage> {
                     left: 12,
                     right: 12,
                     bottom: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .65),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            onPressed: !initialized
-                                ? null
-                                : () async {
-                                    if (ctrl.value.isPlaying) {
-                                      await ctrl.pause();
-                                    } else {
-                                      await ctrl.play();
-                                    }
-                                    if (mounted) setState(() {});
-                                  },
-                            icon: Icon(
-                              initialized && ctrl.value.isPlaying
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: !initialized
-                                ? null
-                                : () async {
-                                    muted = !muted;
-                                    await ctrl.setVolume(muted ? 0 : 1);
-                                    if (mounted) setState(() {});
-                                  },
-                            icon: Icon(
-                              muted
-                                  ? Icons.volume_off_rounded
-                                  : Icons.volume_up_rounded,
-                            ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            tooltip: isLandscape ? 'Keluar fullscreen' : 'Fullscreen',
-                            onPressed: () async {
-                              final next = !isLandscape;
-                              setState(() => isLandscape = next);
-                              await _applyOrientation(next);
-                            },
-                            icon: Icon(
-                              isLandscape
-                                  ? Icons.fullscreen_exit_rounded
-                                  : Icons.fullscreen_rounded,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    child: _buildControlBar(ctrl, initialized),
                   ),
                 ],
               ),
