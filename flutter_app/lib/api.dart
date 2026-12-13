@@ -8,14 +8,41 @@ class CctvApi {
   CctvApi(this.baseUrl);
   static const _accessKey = 'cctv_access_token';
   static const _refreshKey = 'cctv_refresh_token';
-  CctvApi.defaultServer()
-    : baseUrl = const String.fromEnvironment(
-        'CCTV_HUB_SERVER_URL',
-        defaultValue: 'http://103.142.194.81:3000',
-      );
-  final String baseUrl;
+  static const _serverUrlKey = 'cctv_server_url';
+  static const defaultBaseUrl = String.fromEnvironment(
+    'CCTV_HUB_SERVER_URL',
+    defaultValue: 'http://103.142.194.81:3000',
+  );
+
+  String baseUrl;
   String? accessToken;
   String? refreshToken;
+  Map<String, dynamic>? currentUser;
+
+  static Future<CctvApi> create() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedUrl = prefs.getString(_serverUrlKey)?.trim();
+    final url = (savedUrl != null && savedUrl.isNotEmpty)
+        ? savedUrl
+        : defaultBaseUrl;
+    return CctvApi(normalizeUrl(url));
+  }
+
+  static String normalizeUrl(String raw) {
+    final trimmed = raw.trim().replaceAll(RegExp(r'/+$'), '');
+    return trimmed.isEmpty ? defaultBaseUrl : trimmed;
+  }
+
+  Future<void> setServerUrl(String url) async {
+    baseUrl = normalizeUrl(url);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_serverUrlKey, baseUrl);
+  }
+
+  String get role => '${currentUser?['role'] ?? 'viewer'}';
+  bool get isAdmin => role == 'admin';
+  bool get canWrite => role == 'admin' || role == 'operator';
+
   Uri _uri(String path) =>
       Uri.parse('${baseUrl.replaceAll(RegExp(r'/+$'), '')}/api/v1$path');
 
@@ -25,13 +52,15 @@ class CctvApi {
     refreshToken = prefs.getString(_refreshKey);
     if (accessToken == null || refreshToken == null) return false;
     try {
-      await request('GET', '/devices');
+      final profile = await request('GET', '/auth/me');
+      if (profile is Map<String, dynamic>) {
+        currentUser = profile;
+      } else {
+        await request('GET', '/devices');
+      }
       return true;
     } catch (_) {
-      accessToken = null;
-      refreshToken = null;
-      await prefs.remove(_accessKey);
-      await prefs.remove(_refreshKey);
+      await clearSession();
       return false;
     }
   }
@@ -60,6 +89,9 @@ class CctvApi {
         }, false);
         accessToken = data['access_token'] as String;
         refreshToken = data['refresh_token'] as String;
+        if (data['user'] is Map<String, dynamic>) {
+          currentUser = Map<String, dynamic>.from(data['user'] as Map);
+        }
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_accessKey, accessToken!);
         await prefs.setString(_refreshKey, refreshToken!);
@@ -68,17 +100,65 @@ class CctvApi {
         await clearSession();
       }
     }
-    if (res.statusCode < 200 || res.statusCode >= 300)
-      throw Exception('HTTP ${res.statusCode}: $text');
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      String message = 'HTTP ${res.statusCode}';
+      try {
+        final parsed = jsonDecode(text);
+        if (parsed is Map && parsed['error'] != null) {
+          message = '${parsed['error']}';
+        } else if (text.isNotEmpty) {
+          message = text;
+        }
+      } catch (_) {
+        if (text.isNotEmpty) message = text;
+      }
+      throw Exception(message);
+    }
     return text.isEmpty ? null : jsonDecode(text);
   }
 
+  Future<Uint8List> getBytes(String path, {bool retry = true}) async {
+    final res = await http
+        .get(
+          _uri(path),
+          headers: {
+            if (accessToken != null) 'Authorization': 'Bearer $accessToken',
+          },
+        )
+        .timeout(const Duration(seconds: 12));
+    if (res.statusCode == 401 && retry && refreshToken != null) {
+      await request('GET', '/auth/me');
+      return getBytes(path, retry: false);
+    }
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('Gagal memuat media (${res.statusCode})');
+    }
+    return res.bodyBytes;
+  }
+
   Future<void> clearSession() async {
+    final rt = refreshToken;
+    final at = accessToken;
     accessToken = null;
     refreshToken = null;
+    currentUser = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_accessKey);
     await prefs.remove(_refreshKey);
+    if (rt != null && at != null) {
+      try {
+        await http
+            .post(
+              _uri('/auth/logout'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $at',
+              },
+              body: jsonEncode({'refresh_token': rt}),
+            )
+            .timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
   }
 
   Future<void> login(String username, String password) async {
@@ -88,6 +168,9 @@ class CctvApi {
     });
     accessToken = data['access_token'] as String;
     refreshToken = data['refresh_token'] as String;
+    if (data['user'] is Map<String, dynamic>) {
+      currentUser = Map<String, dynamic>.from(data['user'] as Map);
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_accessKey, accessToken!);
     await prefs.setString(_refreshKey, refreshToken!);
@@ -121,7 +204,7 @@ class DeviceStore extends ChangeNotifier {
     try {
       items = await api.devices();
     } catch (e) {
-      error = e.toString();
+      error = e.toString().replaceFirst('Exception: ', '');
     } finally {
       loading = false;
       notifyListeners();
