@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">CCTV Hub</string>
-    <string name="title_activity_main">CCTV Hub</string>
-    <string name="package_name">id.cctvhub.app</string>
-    <string name="custom_url_scheme">id.cctvhub.app</string>
-</resources>

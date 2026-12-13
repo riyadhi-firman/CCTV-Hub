@@ -3,10 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Server } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiClient, ApiError, getServerUrl, setServerUrl } from '@/src/api/client';
+import { apiClient, ApiError } from '@/src/api/client';
 import { AppLogo } from '@/src/components/AppLogo';
 import { useAuthStore } from '@/src/store/authStore';
 import { Button, Input, Label } from '@/src/components/ui/primitives';
@@ -37,13 +36,10 @@ type BootstrapFormValues = z.infer<typeof bootstrapSchema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const setSession = useAuthStore((s) => s.setSession);
   const accessToken = useAuthStore((s) => s.accessToken);
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [showServerConfig, setShowServerConfig] = useState<boolean>(() => Boolean(getServerUrl()));
-  const [serverUrlInput, setServerUrlInput] = useState<string>(() => getServerUrl());
 
   const brandingQuery = useQuery({
     queryKey: ['public-settings'],
@@ -88,21 +84,6 @@ export function LoginPage() {
     },
   });
 
-  const handleSaveServerUrl = async () => {
-    const trimmed = serverUrlInput.trim();
-    if (trimmed && !/^https?:\/\/.+/i.test(trimmed)) {
-      toast.error('URL server harus diawali http:// atau https://');
-      return;
-    }
-    const saved = setServerUrl(trimmed);
-    setServerUrlInput(saved);
-    toast.success(
-      saved ? `Alamat server disetel ke ${saved}` : 'Kembali menggunakan server default',
-    );
-    void queryClient.invalidateQueries({ queryKey: ['public-settings'] });
-    await checkBootstrap();
-  };
-
   const handleLogin = async (values: LoginFormValues) => {
     setServerError(null);
     try {
@@ -139,7 +120,7 @@ export function LoginPage() {
     <div className="min-h-screen bg-[#0B0F14] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md rounded-lg border border-slate-800 bg-[#11161D] p-8">
         <div className="mb-6">
-          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2 mb-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <AppLogo
                 logoDataUrl={logoDataUrl}
@@ -151,43 +132,7 @@ export function LoginPage() {
                 {appName}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowServerConfig((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer"
-            >
-              <Server className="h-3.5 w-3.5 text-slate-400" />
-              <span>Server</span>
-            </button>
           </div>
-
-          {showServerConfig && (
-            <div className="mb-4 rounded-md border border-slate-800 bg-[#0B0F14] p-3 space-y-2">
-              <Label htmlFor="server-url-input" className="text-xs text-slate-300">
-                Alamat Server CCTV Hub (Opsional / APK Android)
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="server-url-input"
-                  value={serverUrlInput}
-                  onChange={(e) => setServerUrlInput(e.target.value)}
-                  placeholder="http://192.168.1.10:3000"
-                  className="text-xs font-mono"
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => void handleSaveServerUrl()}
-                  className="shrink-0 text-xs px-3"
-                >
-                  Simpan
-                </Button>
-              </div>
-              <p className="text-[11px] text-slate-500">
-                Kosongkan bila diakses dari browser web yang sama dengan server.
-              </p>
-            </div>
-          )}
 
           {needsSetup ? (
             <>

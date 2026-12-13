@@ -96,19 +96,9 @@ npm install
 npm run dev
 ```
 
-### 4. Build Aplikasi Android (`.apk`)
+### 4. Aplikasi Android
 
-Proyek Capacitor Android tersedia di folder `android/` (App ID: `id.cctvhub.app`) dan mendukung konfigurasi alamat server CCTV Hub langsung di halaman Login (tombol **Server**):
-
-```bash
-# Build web assets & sinkronkan ke proyek Android (membutuhkan JDK 17 + Android SDK)
-npm run android:sync
-cd android
-./gradlew assembleDebug
-# Output APK: android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-Setiap push ke GitHub juga otomatis mem-build dan menyediakan artifact **`cctv-hub-android-debug-apk`** di tab **Actions**.
+Aplikasi Android memakai proyek Flutter di `flutter_app/`. Proyek Capacitor sudah dihapus.
 
 ---
 

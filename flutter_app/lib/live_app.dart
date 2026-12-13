@@ -10,17 +10,15 @@ class LiveCctvApp extends StatelessWidget {
 
 class ConnectionPage extends StatefulWidget { const ConnectionPage({super.key}); @override State<ConnectionPage> createState() => _ConnectionPageState(); }
 class _ConnectionPageState extends State<ConnectionPage> {
-  final url = TextEditingController();
   final user = TextEditingController(text: 'admin');
   final pass = TextEditingController();
   String? error; bool busy = false;
-  Future<void> connect() async { setState(() { busy = true; error = null; }); final api = CctvApi(url.text.trim()); try { await api.login(user.text.trim(), pass.text); if (!mounted) return; Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DevicePage(api: api))); } catch (e) { setState(() => error = e.toString()); } finally { if (mounted) setState(() => busy = false); } }
+  Future<void> connect() async { setState(() { busy = true; error = null; }); final api = CctvApi.defaultServer(); try { await api.login(user.text.trim(), pass.text); if (!mounted) return; Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DevicePage(api: api))); } catch (e) { setState(() => error = e.toString()); } finally { if (mounted) setState(() => busy = false); } }
   @override
   Widget build(BuildContext context) {
     return Scaffold(body: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
       const Icon(Icons.shield_rounded, size: 64, color: Colors.blue),
       const Text('CCTV Hub', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-      TextField(controller: url, decoration: const InputDecoration(labelText: 'Server URL')),
       TextField(controller: user, decoration: const InputDecoration(labelText: 'Username')),
       TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.redAccent)),
