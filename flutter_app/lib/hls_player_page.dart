@@ -92,14 +92,27 @@ class _HlsPlayerPageState extends State<HlsPlayerPage> {
       final resolved = raw.hasScheme
           ? raw
           : Uri.parse('${widget.api.baseUrl}$targetUrl');
-      final next = VideoPlayerController.networkUrl(
-        resolved,
-        httpHeaders: {
-          if (widget.api.accessToken != null)
-            'Authorization': 'Bearer ${widget.api.accessToken}',
-        },
-      );
-      await next.initialize();
+      await widget.api.waitForHlsReady(resolved);
+      if (!mounted) return;
+      late VideoPlayerController next;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        next = VideoPlayerController.networkUrl(
+          resolved,
+          formatHint: VideoFormat.hls,
+          httpHeaders: {
+            if (widget.api.accessToken != null)
+              'Authorization': 'Bearer ${widget.api.accessToken}',
+          },
+        );
+        try {
+          await next.initialize();
+          break;
+        } catch (_) {
+          await next.dispose();
+          if (attempt == 1 || !mounted) rethrow;
+          await Future.delayed(const Duration(milliseconds: 800));
+        }
+      }
       await next.setVolume(muted ? 0 : 1);
       await next.play();
       if (!mounted) {

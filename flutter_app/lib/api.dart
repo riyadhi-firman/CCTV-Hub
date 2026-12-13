@@ -136,6 +136,44 @@ class CctvApi {
     return res.bodyBytes;
   }
 
+  /// Wait until MediaMTX on-demand HLS playlist responds 200 with #EXTM3U.
+  Future<void> waitForHlsReady(
+    Uri url, {
+    Duration timeout = const Duration(seconds: 12),
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    var refreshed = false;
+    while (DateTime.now().isBefore(deadline)) {
+      try {
+        final res = await http
+            .get(
+              url,
+              headers: {
+                if (accessToken != null) 'Authorization': 'Bearer $accessToken',
+              },
+            )
+            .timeout(const Duration(seconds: 6));
+        if (res.statusCode == 200 && res.body.contains('#EXTM3U')) {
+          return;
+        }
+        if (res.statusCode == 401 && !refreshed && refreshToken != null) {
+          refreshed = true;
+          await request('GET', '/auth/me');
+          continue;
+        }
+        if (res.statusCode != 400 &&
+            res.statusCode != 404 &&
+            res.statusCode != 502 &&
+            res.statusCode != 503) {
+          throw Exception('Stream HLS error (${res.statusCode})');
+        }
+      } catch (e) {
+        if (DateTime.now().isAfter(deadline)) rethrow;
+      }
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
   Future<void> clearSession() async {
     final rt = refreshToken;
     final at = accessToken;

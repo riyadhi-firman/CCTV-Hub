@@ -7,7 +7,7 @@ use crate::{
 };
 use axum::{
     body::Body,
-    extract::{Path, State},
+    extract::{Path, RawQuery, State},
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -179,9 +179,13 @@ const MEDIAMTX_USER: &str = "cctvhub";
 const MEDIAMTX_PASSWORD: &str = "cctvhub-internal";
 
 fn build_mediamtx_client() -> AppResult<Client> {
+    build_mediamtx_client_with_timeout(10)
+}
+
+fn build_mediamtx_client_with_timeout(timeout_secs: u64) -> AppResult<Client> {
     Client::builder()
         .connect_timeout(Duration::from_secs(4))
-        .timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(timeout_secs))
         .build()
         .map_err(|e| AppError::Internal(anyhow::anyhow!("Failed to build MediaMTX HTTP client: {e}")))
 }
@@ -357,13 +361,21 @@ pub async fn proxy_hls(
     State(state): State<AppState>,
     _auth_user: AuthUser,
     Path((path_name, file)): Path<(String, String)>,
+    RawQuery(query): RawQuery,
 ) -> AppResult<Response> {
     validate_safe_path_segment(&path_name)?;
     validate_safe_path_segment(&file)?;
 
-    let client = build_mediamtx_client()?;
+    // ponytail: fixed 20s timeout; make configurable if slow WAN RTSP cams need >20s cold-start.
+    let client = build_mediamtx_client_with_timeout(20)?;
     let hls_base = state.config.mediamtx_hls_base_url.trim_end_matches('/');
-    let target = format!("{hls_base}/{path_name}/{file}");
+    let mut target = format!("{hls_base}/{path_name}/{file}");
+    if let Some(q) = query {
+        if !q.is_empty() {
+            target.push('?');
+            target.push_str(&q);
+        }
+    }
 
     let upstream = mediamtx_request(client.get(&target))
         .send()

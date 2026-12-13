@@ -326,14 +326,27 @@ class _LiveGridTileState extends State<_LiveGridTile> {
       final resolved = raw.hasScheme
           ? raw
           : Uri.parse('${widget.api.baseUrl}$hlsPath');
-      final ctrl = VideoPlayerController.networkUrl(
-        resolved,
-        httpHeaders: {
-          if (widget.api.accessToken != null)
-            'Authorization': 'Bearer ${widget.api.accessToken}',
-        },
-      );
-      await ctrl.initialize();
+      await widget.api.waitForHlsReady(resolved);
+      if (!mounted) return;
+      late VideoPlayerController ctrl;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        ctrl = VideoPlayerController.networkUrl(
+          resolved,
+          formatHint: VideoFormat.hls,
+          httpHeaders: {
+            if (widget.api.accessToken != null)
+              'Authorization': 'Bearer ${widget.api.accessToken}',
+          },
+        );
+        try {
+          await ctrl.initialize();
+          break;
+        } catch (_) {
+          await ctrl.dispose();
+          if (attempt == 1 || !mounted) rethrow;
+          await Future.delayed(const Duration(milliseconds: 800));
+        }
+      }
       await ctrl.setVolume(0);
       await ctrl.play();
       if (!mounted) {
