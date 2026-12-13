@@ -304,9 +304,20 @@ pub async fn start_stream(
                 .await
                 .map_err(|_| AppError::BadRequest("MediaMTX sidecar tidak dapat dijangkau".to_string()))?;
             if !patch_resp.status().is_success() {
-                return Err(AppError::BadRequest(
-                    "Gagal memperbarui jalur stream di MediaMTX".to_string(),
-                ));
+                // MediaMTX rejects PATCH when switching between publisher+runOnDemand and rtsp+sourceOnDemand;
+                // delete and re-add the path cleanly.
+                let del_url = format!("{api_base}/v3/config/paths/delete/{path_name}");
+                let _ = mediamtx_request(client.delete(&del_url)).send().await;
+                let readd_resp = mediamtx_request(client.post(&add_url))
+                    .json(&mtx_cfg)
+                    .send()
+                    .await
+                    .map_err(|_| AppError::BadRequest("MediaMTX sidecar tidak dapat dijangkau".to_string()))?;
+                if !readd_resp.status().is_success() {
+                    return Err(AppError::BadRequest(
+                        "Gagal memperbarui jalur stream di MediaMTX".to_string(),
+                    ));
+                }
             }
         }
         Ok(r) => {
