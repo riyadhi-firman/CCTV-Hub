@@ -181,14 +181,14 @@ pub fn build_mediamtx_playback_config(
         enable_h265_transcode && !browser_supports_h265 && is_hevc_codec(codec);
     let needs_speed_scale = (speed - 1.0).abs() > 0.05;
 
-    if needs_h265_transcode || (enable_h265_transcode && needs_speed_scale) {
+    if needs_h265_transcode || needs_speed_scale {
         let vf_filter = if needs_speed_scale {
             format!("-vf \"setpts=PTS/{speed:.2}\" ")
         } else {
             String::new()
         };
         let cmd = format!(
-            "ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i \"{upstream_rtsp_with_auth}\" {vf_filter}-c:v libx264 -preset ultrafast -tune zerolatency -an -f rtsp rtsp://127.0.0.1:8554/{path_name}"
+            "ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i \"{upstream_rtsp_with_auth}\" {vf_filter}-c:v libx264 -preset ultrafast -tune zerolatency -an -f rtsp rtsp://cctvhub:cctvhub-internal@127.0.0.1:8554/{path_name}"
         );
         (
             MediaMtxPlaybackPathConfig {

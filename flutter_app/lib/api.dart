@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 class CctvApi {
   CctvApi(this.baseUrl);
-  CctvApi.defaultServer() : baseUrl = const String.fromEnvironment('CCTV_HUB_SERVER_URL', defaultValue: 'http://localhost:8080');
+  CctvApi.defaultServer() : baseUrl = const String.fromEnvironment('CCTV_HUB_SERVER_URL', defaultValue: 'http://103.142.194.81:3000');
   final String baseUrl;
   String? accessToken;
   String? refreshToken;

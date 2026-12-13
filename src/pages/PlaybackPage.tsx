@@ -202,7 +202,7 @@ export function PlaybackPage() {
     [selectedChannelId, speed],
   );
 
-  // Connect WebRTC WHEP + HLS fallback whenever activeRange or speed changes
+  // Connect HLS playback whenever activeRange or speed changes
   useEffect(() => {
     if (!selectedChannelId || !activeRange) {
       setPlayerState('idle');
@@ -304,6 +304,13 @@ export function PlaybackPage() {
 
       if (cancelled) return;
       setSessionInfo(session);
+      startHls(session.hls_url);
+
+      /*
+       * WebRTC playback is intentionally disabled. HLS prevents browser codec
+       * negotiation failures for H.265 playback sessions.
+       */
+      return;
 
       try {
         pc = new RTCPeerConnection({ iceServers: [] });
