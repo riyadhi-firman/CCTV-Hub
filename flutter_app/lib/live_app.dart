@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'features_page.dart';
+import 'events_page.dart';
 
 class LiveCctvApp extends StatelessWidget {
   const LiveCctvApp({super.key});
@@ -38,7 +39,10 @@ class _DevicePageState extends State<DevicePage> {
   late final DeviceStore store;
   @override void initState() { super.initState(); store = DeviceStore(widget.api)..load(); }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('CCTV Hub'), actions: [IconButton(icon: const Icon(Icons.videocam), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChannelsPage(api: widget.api))))]),
+    appBar: AppBar(title: const Text('CCTV Hub'), actions: [
+      IconButton(icon: const Icon(Icons.notifications), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EventsPage(api: widget.api)))),
+      IconButton(icon: const Icon(Icons.videocam), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChannelsPage(api: widget.api)))),
+    ]),
     body: AnimatedBuilder(animation: store, builder: (context, child) {
       if (store.loading) return const Center(child: CircularProgressIndicator());
       if (store.error != null) return Center(child: Text(store.error!));
