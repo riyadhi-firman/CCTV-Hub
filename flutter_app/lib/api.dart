@@ -170,7 +170,7 @@ class CctvApi {
       } catch (e) {
         if (DateTime.now().isAfter(deadline)) rethrow;
       }
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 250));
     }
   }
 

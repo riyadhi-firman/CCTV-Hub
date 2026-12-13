@@ -16,7 +16,7 @@ use axum::{
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
-use std::time::Duration;
+use std::{sync::OnceLock, time::Duration};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -137,11 +137,11 @@ pub fn build_mediamtx_path_config(
                 source: Some("publisher".to_string()),
                 source_on_demand: false,
                 source_on_demand_start_timeout: "10s".to_string(),
-                source_on_demand_close_after: "15s".to_string(),
+                source_on_demand_close_after: "60s".to_string(),
                 rtsp_transport: "tcp".to_string(),
                 record: false,
                 run_on_demand: Some(cmd),
-                run_on_demand_close_after: Some("15s".to_string()),
+                run_on_demand_close_after: Some("60s".to_string()),
             },
             true,
         )
@@ -151,7 +151,7 @@ pub fn build_mediamtx_path_config(
                 source: Some(upstream_rtsp_with_auth.to_string()),
                 source_on_demand: true,
                 source_on_demand_start_timeout: "10s".to_string(),
-                source_on_demand_close_after: "15s".to_string(),
+                source_on_demand_close_after: "60s".to_string(),
                 rtsp_transport: "tcp".to_string(),
                 record: false,
                 run_on_demand: None,
@@ -178,16 +178,33 @@ fn validate_safe_path_segment(seg: &str) -> AppResult<()> {
 const MEDIAMTX_USER: &str = "cctvhub";
 const MEDIAMTX_PASSWORD: &str = "cctvhub-internal";
 
-fn build_mediamtx_client() -> AppResult<Client> {
-    build_mediamtx_client_with_timeout(10)
+fn build_mediamtx_client() -> AppResult<&'static Client> {
+    static CLIENT: OnceLock<Client> = OnceLock::new();
+    if let Some(c) = CLIENT.get() {
+        return Ok(c);
+    }
+    let built = Client::builder()
+        .connect_timeout(Duration::from_secs(4))
+        .timeout(Duration::from_secs(10))
+        .pool_max_idle_per_host(16)
+        .build()
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("Failed to build MediaMTX HTTP client: {e}")))?;
+    Ok(CLIENT.get_or_init(|| built))
 }
 
-fn build_mediamtx_client_with_timeout(timeout_secs: u64) -> AppResult<Client> {
-    Client::builder()
+fn build_mediamtx_hls_client() -> AppResult<&'static Client> {
+    static HLS_CLIENT: OnceLock<Client> = OnceLock::new();
+    if let Some(c) = HLS_CLIENT.get() {
+        return Ok(c);
+    }
+    // ponytail: fixed 20s timeout; make configurable if slow WAN RTSP cams need >20s cold-start.
+    let built = Client::builder()
         .connect_timeout(Duration::from_secs(4))
-        .timeout(Duration::from_secs(timeout_secs))
+        .timeout(Duration::from_secs(20))
+        .pool_max_idle_per_host(32)
         .build()
-        .map_err(|e| AppError::Internal(anyhow::anyhow!("Failed to build MediaMTX HTTP client: {e}")))
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("Failed to build MediaMTX HLS client: {e}")))?;
+    Ok(HLS_CLIENT.get_or_init(|| built))
 }
 
 fn mediamtx_request(request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
@@ -366,8 +383,7 @@ pub async fn proxy_hls(
     validate_safe_path_segment(&path_name)?;
     validate_safe_path_segment(&file)?;
 
-    // ponytail: fixed 20s timeout; make configurable if slow WAN RTSP cams need >20s cold-start.
-    let client = build_mediamtx_client_with_timeout(20)?;
+    let client = build_mediamtx_hls_client()?;
     let hls_base = state.config.mediamtx_hls_base_url.trim_end_matches('/');
     let mut target = format!("{hls_base}/{path_name}/{file}");
     if let Some(q) = query {
@@ -389,16 +405,11 @@ pub async fn proxy_hls(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("application/octet-stream")
         .to_string();
-    let bytes = upstream
-        .bytes()
-        .await
-        .map_err(|_| AppError::BadRequest("Gagal membaca segmen HLS dari MediaMTX".to_string()))?;
-
     let mut headers = HeaderMap::new();
     if let Ok(val) = content_type.parse() {
         headers.insert(header::CONTENT_TYPE, val);
     }
-    Ok((status, headers, Body::from(bytes)).into_response())
+    Ok((status, headers, Body::from_stream(upstream.bytes_stream())).into_response())
 }
 
 pub fn router() -> Router<AppState> {

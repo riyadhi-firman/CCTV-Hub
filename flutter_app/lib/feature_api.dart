@@ -31,7 +31,8 @@ extension FeatureApi on CctvApi {
     await request('POST', '/streams/start', {
       'channel_id': channelId,
       'quality': quality,
-      'browser_supports_h265': false,
+      // Android Media3 ExoPlayer decodes HEVC in hardware; skip CPU ffmpeg transcode.
+      'browser_supports_h265': true,
     }),
   );
 

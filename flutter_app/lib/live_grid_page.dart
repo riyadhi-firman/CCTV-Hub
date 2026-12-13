@@ -235,6 +235,7 @@ class _LiveGridPageState extends State<LiveGridPage> {
                       api: widget.api,
                       channel: ch,
                       quality: quality,
+                      slotIndex: idx,
                       compact: gridSize == 9,
                       onPick: () => _pickChannelForSlot(idx),
                       onOpenFullscreen: () => Navigator.push(
@@ -280,6 +281,7 @@ class _LiveGridTile extends StatefulWidget {
     required this.api,
     required this.channel,
     required this.quality,
+    required this.slotIndex,
     required this.compact,
     required this.onPick,
     required this.onOpenFullscreen,
@@ -288,6 +290,7 @@ class _LiveGridTile extends StatefulWidget {
   final CctvApi api;
   final Map<String, dynamic> channel;
   final String quality;
+  final int slotIndex;
   final bool compact;
   final VoidCallback onPick;
   final VoidCallback onOpenFullscreen;
@@ -305,15 +308,19 @@ class _LiveGridTileState extends State<_LiveGridTile> {
   @override
   void initState() {
     super.initState();
-    _start();
+    _start(delayMs: widget.slotIndex * 180);
   }
 
-  Future<void> _start() async {
+  Future<void> _start({int delayMs = 0}) async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
+      if (delayMs > 0) {
+        await Future.delayed(Duration(milliseconds: delayMs));
+        if (!mounted) return;
+      }
       final stream = await widget.api.startStream(
         '${widget.channel['id']}',
         quality: widget.quality,

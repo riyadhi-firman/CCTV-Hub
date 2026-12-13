@@ -58,7 +58,7 @@ utoipa-swagger-ui = { version = "9.0", features = ["axum"] }
 # Utilities & HTTP Client (M2+ ready)
 uuid = { version = "1.12", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
 async-trait = "0.1"
 quick-xml = "0.37"
 sha1 = "0.10"
