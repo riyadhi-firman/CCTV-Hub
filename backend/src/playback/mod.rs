@@ -24,6 +24,13 @@ use std::time::Duration;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+const MEDIAMTX_USER: &str = "cctvhub";
+const MEDIAMTX_PASSWORD: &str = "cctvhub-internal";
+
+fn mediamtx_request(request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+    request.basic_auth(MEDIAMTX_USER, Some(MEDIAMTX_PASSWORD))
+}
+
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct PlaybackSearchRequest {
     pub channel_id: Uuid,
@@ -389,14 +396,13 @@ pub async fn start_playback(
 
     let api_base = state.config.mediamtx_api_url.trim_end_matches('/');
     let add_url = format!("{api_base}/v3/config/paths/add/{path_name}");
-    let add_resp = client.post(&add_url).json(&mtx_cfg).send().await;
+    let add_resp = mediamtx_request(client.post(&add_url)).json(&mtx_cfg).send().await;
 
     match add_resp {
         Ok(r) if r.status().is_success() => {}
         Ok(r) if r.status() == reqwest::StatusCode::BAD_REQUEST || r.status() == reqwest::StatusCode::CONFLICT => {
             let patch_url = format!("{api_base}/v3/config/paths/patch/{path_name}");
-            let patch_resp = client
-                .patch(&patch_url)
+            let patch_resp = mediamtx_request(client.patch(&patch_url))
                 .json(&mtx_cfg)
                 .send()
                 .await
