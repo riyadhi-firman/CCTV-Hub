@@ -204,10 +204,6 @@ export function LiveViewPage() {
           ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
           : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4';
 
-  const activeFullscreenChannel =
-    fullscreenSlot !== null && layout.slots[fullscreenSlot]
-      ? (channelMap.get(layout.slots[fullscreenSlot] as string) ?? null)
-      : null;
 
   return (
     <div className="space-y-4">
@@ -364,35 +360,30 @@ export function LiveViewPage() {
           )}
         </aside>
 
-        {/* Grid or Expanded Main-Stream Spotlight */}
+        {/* Keep all tiles mounted; fullscreen changes layout without destroying media elements. */}
         <section className="min-w-0">
-          {fullscreenSlot !== null && activeFullscreenChannel ? (
-            <div className="h-[72vh] min-h-[420px]">
-              <VideoTile
-                slotIndex={fullscreenSlot}
-                channel={activeFullscreenChannel}
-                isFullscreen={true}
-                isFocused={true}
-                onFocusSlot={() => {}}
-                onToggleFullscreen={() => setFullscreenSlot(null)}
-                onClearSlot={() => setFullscreenSlot(null)}
-                onDropPayload={handleDropPayload}
-              />
-            </div>
-          ) : (
-            <div className={cn('grid gap-3', gridColsClass)}>
-              {Array.from({ length: layout.gridSize }, (_, idx) => {
-                const channelId = layout.slots[idx];
-                const ch = channelId ? (channelMap.get(channelId) ?? null) : null;
-                return (
+          <div
+            className={cn(
+              fullscreenSlot !== null
+                ? 'h-[72vh] min-h-[420px]'
+                : cn('grid gap-3', gridColsClass),
+            )}
+          >
+            {Array.from({ length: layout.gridSize }, (_, idx) => {
+              const channelId = layout.slots[idx];
+              const ch = channelId ? (channelMap.get(channelId) ?? null) : null;
+              const visible = fullscreenSlot === null || fullscreenSlot === idx;
+              return (
+                <div key={idx} className={visible ? 'h-full min-h-0' : 'hidden'}>
                   <VideoTile
-                    key={idx}
                     slotIndex={idx}
                     channel={ch}
-                    isFullscreen={false}
-                    isFocused={focusedSlot === idx}
+                    isFullscreen={fullscreenSlot === idx}
+                    isFocused={fullscreenSlot === idx || focusedSlot === idx}
                     onFocusSlot={() => setFocusedSlot(idx)}
-                    onToggleFullscreen={() => setFullscreenSlot(idx)}
+                    onToggleFullscreen={() =>
+                      setFullscreenSlot(fullscreenSlot === idx ? null : idx)
+                    }
                     onClearSlot={() =>
                       setLayout((prev) => {
                         const nextSlots = [...prev.slots];
@@ -402,10 +393,10 @@ export function LiveViewPage() {
                     }
                     onDropPayload={handleDropPayload}
                   />
-                );
-              })}
-            </div>
-          )}
+                </div>
+              );
+            })}
+          </div>
         </section>
       </div>
     </div>

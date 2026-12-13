@@ -96,9 +96,7 @@ pub struct MediaMtxPathConfig {
     pub source_on_demand_close_after: String,
     pub rtsp_transport: String,
     pub record: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub run_on_demand: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub run_on_demand_close_after: Option<String>,
 }
 
@@ -127,7 +125,7 @@ pub fn build_mediamtx_path_config(
     enable_h265_transcode: bool,
     browser_supports_h265: bool,
 ) -> (MediaMtxPathConfig, bool) {
-    // Camera metadata can report unknown codec; force H.264 when browser lacks HEVC.
+    // Camera metadata may misreport sub-stream codec; transcode when browser lacks HEVC.
     let should_transcode = enable_h265_transcode && !browser_supports_h265;
 
     if should_transcode {

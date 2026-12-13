@@ -82,6 +82,7 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/audit-logs", audit::router());
 
     Router::new()
+        .route("/health", get(health_check))
         .nest("/api/v1", api_v1)
         .merge(SwaggerUi::new("/api/docs").url("/api/openapi.json", ApiDoc::openapi()))
         .layer(SetResponseHeaderLayer::overriding(

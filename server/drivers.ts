@@ -225,9 +225,11 @@ export function parseIsapiChannels(xml: string, host: string, rtspPort: number):
   return Array.from(grouped.entries())
     .sort((a, b) => a[0] - b[0])
     .map(([chNum, list]) => {
-      list.sort((a, b) => a.id - b.id);
-      const main = list[0];
-      const sub = list[1] || main;
+      const ranked = [...list].sort((a, b) =>
+        (b.width ?? 0) * (b.height ?? 0) - (a.width ?? 0) * (a.height ?? 0) || a.id - b.id,
+      );
+      const main = ranked[0];
+      const sub = ranked[ranked.length - 1] || main;
       return {
         channel_number: chNum,
         external_token: String(main.id),

@@ -56,11 +56,8 @@ function detectBrowserH265Support(): boolean {
       (RTCRtpReceiver.getCapabilities('video')?.codecs ?? []).some((c) =>
         /h265|hevc/i.test(c.mimeType),
       );
-    const mseHevc =
-      typeof MediaSource !== 'undefined' &&
-      (MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.B0"') ||
-        MediaSource.isTypeSupported('video/mp4; codecs="hev1.1.6.L93.B0"'));
-    return Boolean(rtcHevc || mseHevc);
+    // Stream API flag controls WHEP, not HLS. MSE support cannot decode WebRTC HEVC.
+    return Boolean(rtcHevc);
   } catch {
     return false;
   }
@@ -201,6 +198,9 @@ export function VideoTile({
         hls = new Hls({
           lowLatencyMode: true,
           backBufferLength: 10,
+          manifestLoadingMaxRetry: 6,
+          manifestLoadingRetryDelay: 1000,
+          manifestLoadingMaxRetryTimeout: 10000,
           xhrSetup: (xhr) => {
             const tk = useAuthStore.getState().accessToken;
             if (tk) {
@@ -211,7 +211,7 @@ export function VideoTile({
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           if (cancelled) return;
           setPlayerState('hls');
-          setStatusMessage('HLS Fallback');
+          setStatusMessage('HLS');
           setRetryAttempt(0);
           videoRef.current?.play().catch(() => {});
         });
@@ -242,7 +242,7 @@ export function VideoTile({
         session = await apiClient.startStream({
           channel_id: channel.id,
           quality,
-          browser_supports_h265: false,
+          browser_supports_h265: detectBrowserH265Support(),
         });
       } catch (err) {
         if (cancelled) return;
@@ -254,79 +254,8 @@ export function VideoTile({
       if (cancelled) return;
       setSessionInfo(session);
 
-      // Attempt primary WebRTC WHEP
-      try {
-        pc = new RTCPeerConnection({ iceServers: [] });
-        pc.addTransceiver('video', { direction: 'recvonly' });
-        pc.addTransceiver('audio', { direction: 'recvonly' });
-
-        const mediaStream = new MediaStream();
-        pc.ontrack = (event) => {
-          if (cancelled) return;
-          if (event.streams && event.streams[0]) {
-            if (videoRef.current) {
-              videoRef.current.srcObject = event.streams[0];
-              videoRef.current.play().catch(() => {});
-            }
-          } else {
-            mediaStream.addTrack(event.track);
-            if (videoRef.current) {
-              videoRef.current.srcObject = mediaStream;
-              videoRef.current.play().catch(() => {});
-            }
-          }
-        };
-
-        pc.onconnectionstatechange = () => {
-          if (cancelled || !pc) return;
-          if (pc.connectionState === 'connected') {
-            if (webrtcFallbackTimer) {
-              clearTimeout(webrtcFallbackTimer);
-              webrtcFallbackTimer = null;
-            }
-            setPlayerState('webrtc');
-            setStatusMessage('WebRTC WHEP');
-            setRetryAttempt(0);
-          } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-            startHlsFallback(session.hls_url);
-          }
-        };
-
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        await gatherIceCandidates(pc);
-
-        if (cancelled || !pc.localDescription) return;
-
-        const token = useAuthStore.getState().accessToken;
-        const whepResp = await fetch(resolveApiUrl(session.whep_url), {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/sdp',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: pc.localDescription.sdp,
-        });
-
-        if (!whepResp.ok) {
-          startHlsFallback(session.hls_url);
-          return;
-        }
-
-        const answerSdp = await whepResp.text();
-        if (cancelled || !pc) return;
-        await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
-
-        webrtcFallbackTimer = setTimeout(() => {
-          if (!cancelled && pc && pc.connectionState !== 'connected') {
-            startHlsFallback(session.hls_url);
-          }
-        }, 5000);
-      } catch {
-        if (!cancelled) {
-          startHlsFallback(session.hls_url);
-        }
-      }
+      // HLS-only playback. Avoid WHEP negotiation and its codec mismatch errors.
+      startHlsFallback(session.hls_url);
     };
 
     void startPlayback();
