@@ -26,6 +26,7 @@ Aplikasi web monitoring dan manajemen DVR/NVR terpusat berbasis **Rust (Axum + T
    - Timeline interaktif 24 jam, klik-untuk-seek, kecepatan playback **0.5x – 8x**, dan tombol ambil snapshot.
 5. **Monitoring Kesehatan, Event Realtime & PTZ ONVIF**
    - Worker pemeriksaan kesehatan berkala dengan **exponential backoff** (maks. 600 detik saat offline) dan pemicu manual (`POST /api/v1/monitor/check-now`).
+   - Monitoring metrik server (**CPU, RAM, dan Disk**) realtime di header sebelah indikator `WS LIVE` melalui `GET /api/v1/system/metrics`.
    - Streaming event realtime lewat **WebSocket** terautentikasi (`/api/v1/events/ws`) untuk event `device_offline`, `device_online`, `video_loss`, `motion`, dan `hdd_error`, disertai notifikasi toast dan halaman **Monitoring & Event** (`/monitoring`).
    - Kontrol **PTZ ONVIF** (`ContinuousMove` & `Stop`: Pan, Tilt, Zoom) langsung dari overlay tile Live View.
    - **Audit Log** dengan filter `action` dan `actor`.
@@ -51,7 +52,9 @@ Aplikasi web monitoring dan manajemen DVR/NVR terpusat berbasis **Rust (Axum + T
 │   │   ├── events/          # Store event & WebSocket hub (/api/v1/events/ws)
 │   │   ├── monitor/         # Worker health check berkala, backoff & kontrol PTZ
 │   │   ├── playback/        # Query segmen rekaman & RTSP playback relay
-│   │   └── streaming/       # Provisioning MediaMTX WHEP/HLS & proxy
+│   │   ├── settings/        # Pengaturan branding & integrasi Telegram
+│   │   ├── streaming/       # Provisioning MediaMTX WHEP/HLS & proxy
+│   │   └── system/          # Metrik CPU, RAM & Disk server (/api/v1/system/metrics)
 │   └── tests/               # Integration test Rust (tower::ServiceExt)
 ├── deploy/                  # docker-compose.yml, mediamtx.yml, init-env.sh
 ├── frontend/                # Dockerfile produksi & Nginx reverse proxy (HTTP + WS)
