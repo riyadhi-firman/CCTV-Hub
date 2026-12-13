@@ -149,6 +149,19 @@ test('M1 Auth bootstrap, RBAC, SSRF guard, and Device CRUD without credential le
       body: JSON.stringify({ refresh_token: bootAuth.refresh_token }),
     });
     assert.equal(refreshReuse.status, 401);
+
+    const metricsUnauth = await fetch(`${baseUrl}/api/v1/system/metrics`);
+    assert.equal(metricsUnauth.status, 401);
+
+    const metricsRes = await fetch(`${baseUrl}/api/v1/system/metrics`, {
+      headers: { Authorization: `Bearer ${bootAuth.access_token}` },
+    });
+    assert.equal(metricsRes.status, 200);
+    const metrics = await metricsRes.json();
+    assert.equal(typeof metrics.cpu?.percent, 'number');
+    assert.equal(typeof metrics.cpu?.cores, 'number');
+    assert.ok(metrics.ram?.total_bytes > 0);
+    assert.ok(metrics.disk?.total_bytes > 0);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

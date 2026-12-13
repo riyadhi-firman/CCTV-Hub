@@ -392,3 +392,21 @@ export interface TelegramTestResponse {
   ok: boolean;
   message: string;
 }
+
+export interface SystemMetrics {
+  cpu: {
+    percent: number;
+    cores: number;
+  };
+  ram: {
+    used_bytes: number;
+    total_bytes: number;
+    percent: number;
+  };
+  disk: {
+    used_bytes: number;
+    total_bytes: number;
+    percent: number;
+  };
+  uptime_secs: number;
+}

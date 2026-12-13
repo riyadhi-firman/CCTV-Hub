@@ -2,7 +2,9 @@ import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
+import fs from 'node:fs/promises';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ipaddr from 'ipaddr.js';
@@ -830,6 +832,63 @@ export function createApp() {
       status: 'ok',
       service: 'cctv-hub-preview-api',
       version: '0.1.0',
+    });
+  });
+
+  let prevCpuTotals: { idle: number; total: number } | null = null;
+  const readCpuPercent = (): { percent: number; cores: number } => {
+    const cpus = os.cpus();
+    let idle = 0;
+    let total = 0;
+    for (const c of cpus) {
+      idle += c.times.idle;
+      total += c.times.user + c.times.nice + c.times.sys + c.times.idle + c.times.irq;
+    }
+    let percent = 0;
+    if (prevCpuTotals && total > prevCpuTotals.total) {
+      const idleDelta = idle - prevCpuTotals.idle;
+      const totalDelta = total - prevCpuTotals.total;
+      percent = Math.max(0, Math.min(100, ((totalDelta - idleDelta) / totalDelta) * 100));
+    } else if (total > 0) {
+      percent = Math.max(0, Math.min(100, ((total - idle) / total) * 100));
+    }
+    prevCpuTotals = { idle, total };
+    return { percent: Math.round(percent * 10) / 10, cores: cpus.length };
+  };
+
+  app.get('/api/v1/system/metrics', requireAuth, async (_req, res) => {
+    const cpu = readCpuPercent();
+    const totalMem = os.totalmem();
+    const freeMem = os.freemem();
+    const usedMem = Math.max(0, totalMem - freeMem);
+    const ramPercent = totalMem > 0 ? Math.round((usedMem / totalMem) * 1000) / 10 : 0;
+
+    let diskTotal = 0;
+    let diskUsed = 0;
+    let diskPercent = 0;
+    try {
+      const st = await fs.statfs(process.cwd());
+      diskTotal = Number(st.blocks) * Number(st.bsize);
+      const diskFree = Number(st.bfree) * Number(st.bsize);
+      diskUsed = Math.max(0, diskTotal - diskFree);
+      diskPercent = diskTotal > 0 ? Math.round((diskUsed / diskTotal) * 1000) / 10 : 0;
+    } catch {
+      // leave disk metrics at 0 if statfs is unavailable
+    }
+
+    res.json({
+      cpu,
+      ram: {
+        used_bytes: usedMem,
+        total_bytes: totalMem,
+        percent: ramPercent,
+      },
+      disk: {
+        used_bytes: diskUsed,
+        total_bytes: diskTotal,
+        percent: diskPercent,
+      },
+      uptime_secs: Math.floor(os.uptime()),
     });
   });
 

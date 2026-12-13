@@ -4,11 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   Camera,
+  Cpu,
   FileText,
   Film,
   HardDrive,
   Download,
   LogOut,
+  MemoryStick,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -45,6 +47,14 @@ export function AppShell() {
     queryFn: () => apiClient.listEvents(100, false),
     enabled: Boolean(accessToken),
     staleTime: 15_000,
+  });
+
+  const systemMetricsQuery = useQuery({
+    queryKey: ['system-metrics'],
+    queryFn: apiClient.getSystemMetrics,
+    enabled: Boolean(accessToken),
+    refetchInterval: 5_000,
+    staleTime: 4_000,
   });
 
   const brandingQuery = useQuery({
@@ -118,6 +128,10 @@ export function AppShell() {
   }, [accessToken, queryClient]);
 
   const unackCount = unackEventsQuery.data?.length ?? 0;
+  const sysMetrics = systemMetricsQuery.data;
+  const formatGb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  const metricTone = (pct: number) =>
+    pct >= 90 ? 'text-rose-400' : pct >= 75 ? 'text-amber-300' : 'text-slate-200';
 
   const handleLogout = async () => {
     try {
@@ -347,7 +361,37 @@ export function AppShell() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {sysMetrics && (
+              <div
+                className="inline-flex items-center gap-2.5 rounded border border-white/[0.08] bg-[#0E1218] px-2.5 py-1 text-[11px] font-mono tabular-nums"
+                title={`CPU: ${sysMetrics.cpu.percent}% (${sysMetrics.cpu.cores} core) | RAM: ${formatGb(sysMetrics.ram.used_bytes)} / ${formatGb(sysMetrics.ram.total_bytes)} (${sysMetrics.ram.percent}%) | Disk: ${formatGb(sysMetrics.disk.used_bytes)} / ${formatGb(sysMetrics.disk.total_bytes)} (${sysMetrics.disk.percent}%)`}
+              >
+                <span className="inline-flex items-center gap-1">
+                  <Cpu className="h-3 w-3 text-sky-400 shrink-0" />
+                  <span className="text-slate-500 hidden md:inline">CPU</span>
+                  <span className={metricTone(sysMetrics.cpu.percent)}>
+                    {Math.round(sysMetrics.cpu.percent)}%
+                  </span>
+                </span>
+                <span className="text-white/10" aria-hidden="true">|</span>
+                <span className="inline-flex items-center gap-1">
+                  <MemoryStick className="h-3 w-3 text-violet-400 shrink-0" />
+                  <span className="text-slate-500 hidden md:inline">RAM</span>
+                  <span className={metricTone(sysMetrics.ram.percent)}>
+                    {Math.round(sysMetrics.ram.percent)}%
+                  </span>
+                </span>
+                <span className="text-white/10" aria-hidden="true">|</span>
+                <span className="inline-flex items-center gap-1">
+                  <HardDrive className="h-3 w-3 text-emerald-400 shrink-0" />
+                  <span className="text-slate-500 hidden md:inline">DISK</span>
+                  <span className={metricTone(sysMetrics.disk.percent)}>
+                    {Math.round(sysMetrics.disk.percent)}%
+                  </span>
+                </span>
+              </div>
+            )}
             <div className="inline-flex items-center gap-1.5 rounded border border-white/[0.08] bg-[#0E1218] px-2 py-1 text-[11px] font-mono">
               <span
                 className={cn(

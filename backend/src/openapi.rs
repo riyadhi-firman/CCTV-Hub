@@ -34,6 +34,7 @@ use crate::{
     streaming::{
         self, LiveChannelItem, StartStreamRequest, StreamQuality, StreamSessionResponse,
     },
+    system::{self, BytesMetrics, CpuMetrics, SystemMetrics},
     users::{self, CreateUserRequest, UpdateUserRequest},
 };
 use utoipa::{
@@ -104,6 +105,7 @@ impl Modify for SecurityAddon {
         settings::get_settings,
         settings::update_settings,
         settings::test_telegram_handler,
+        system::get_system_metrics,
         audit::list_audit_logs,
     ),
     components(schemas(
@@ -153,6 +155,9 @@ impl Modify for SecurityAddon {
         UpdateAppSettingsRequest,
         TelegramTestRequest,
         TelegramTestResponse,
+        CpuMetrics,
+        BytesMetrics,
+        SystemMetrics,
         AuditLogEntry,
     ))
 )]

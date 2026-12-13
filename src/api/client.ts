@@ -365,4 +365,7 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+
+  getSystemMetrics: () =>
+    request<import('./schema').SystemMetrics>('/api/v1/system/metrics', { method: 'GET' }),
 };

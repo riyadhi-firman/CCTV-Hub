@@ -15,6 +15,7 @@ pub mod settings;
 pub mod ssrf;
 pub mod state;
 pub mod streaming;
+pub mod system;
 pub mod users;
 
 use crate::{openapi::ApiDoc, state::AppState};
@@ -79,6 +80,7 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/monitor", monitor::monitor_router())
         .nest("/ptz", monitor::ptz_router())
         .nest("/settings", settings::router())
+        .nest("/system", system::router())
         .nest("/audit-logs", audit::router());
 
     Router::new()
