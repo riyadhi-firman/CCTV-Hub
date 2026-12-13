@@ -405,11 +405,16 @@ pub async fn proxy_hls(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("application/octet-stream")
         .to_string();
+    let bytes = upstream
+        .bytes()
+        .await
+        .map_err(|_| AppError::BadRequest("Gagal membaca segmen HLS dari MediaMTX".to_string()))?;
+
     let mut headers = HeaderMap::new();
     if let Ok(val) = content_type.parse() {
         headers.insert(header::CONTENT_TYPE, val);
     }
-    Ok((status, headers, Body::from_stream(upstream.bytes_stream())).into_response())
+    Ok((status, headers, Body::from(bytes)).into_response())
 }
 
 pub fn router() -> Router<AppState> {

@@ -1,6 +1,6 @@
 {
-  "version": "1.1.2",
-  "build": 13,
+  "version": "1.1.3",
+  "build": 14,
   "apk_url": "/downloads/CCTV-Hub-flutter.apk",
-  "notes": "Tambah timeline 24 jam interaktif (ketuk/geser) di Playback dan scrubber slider + tombol -10d/+10d di pemutar video."
+  "notes": "Optimasi performa: hardware H.265 langsung di Android, pooling proxy_hls, keep-alive MediaMTX 60s, polling HLS 250ms, dan stagger tile Live Grid."
 }
