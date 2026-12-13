@@ -336,6 +336,19 @@ export function PlaybackPage() {
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
+        if (pc.iceGatheringState !== 'complete') {
+          await new Promise<void>((resolve) => {
+            const timeout = window.setTimeout(resolve, 3000);
+            const onStateChange = () => {
+              if (pc?.iceGatheringState === 'complete') {
+                window.clearTimeout(timeout);
+                pc.removeEventListener('icegatheringstatechange', onStateChange);
+                resolve();
+              }
+            };
+            pc.addEventListener('icegatheringstatechange', onStateChange);
+          });
+        }
 
         if (cancelled || !pc.localDescription) return;
         const token = useAuthStore.getState().accessToken;
