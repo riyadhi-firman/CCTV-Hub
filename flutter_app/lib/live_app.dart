@@ -57,12 +57,15 @@ class _LiveCctvAppState extends State<LiveCctvApp> {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final latestBuild = (data['build'] as num?)?.toInt() ?? 0;
       final latestVersion = data['version'] as String? ?? '';
-      final apkUrl =
-          data['apk_url'] as String? ?? '/downloads/CCTV-Hub-flutter.apk';
+      final artifactUrl = switch (defaultTargetPlatform) {
+        TargetPlatform.windows => data['windows_installer_url'] as String? ??
+            data['windows_portable_url'] as String?,
+        _ => data['apk_url'] as String? ?? '/downloads/CCTV-Hub-flutter.apk',
+      };
       final releaseNotes =
           data['notes'] as String? ?? 'Tersedia versi aplikasi yang lebih baru.';
 
-      if (latestBuild > currentBuild && mounted) {
+      if (latestBuild > currentBuild && mounted && artifactUrl != null) {
         final ctx = _navKey.currentContext;
         if (ctx != null && ctx.mounted) {
           showDialog<void>(
@@ -81,9 +84,9 @@ class _LiveCctvAppState extends State<LiveCctvApp> {
                 FilledButton(
                   onPressed: () async {
                     Navigator.pop(dialogCtx);
-                    final fullUrl = apkUrl.startsWith('http')
-                        ? apkUrl
-                        : '${client.baseUrl}$apkUrl';
+                    final fullUrl = artifactUrl.startsWith('http')
+                        ? artifactUrl
+                        : '${client.baseUrl}$artifactUrl';
                     await launchUrl(
                       Uri.parse(fullUrl),
                       mode: LaunchMode.externalApplication,

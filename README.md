@@ -99,9 +99,21 @@ npm install
 npm run dev
 ```
 
-### 4. Aplikasi Android
+### 4. Aplikasi Android dan Windows
 
-Aplikasi Android memakai proyek Flutter di `flutter_app/`. Proyek Capacitor sudah dihapus.
+Aplikasi Flutter berada di `flutter_app/`. Build Android memakai APK. Build Windows memerlukan Windows 10/11, Flutter SDK, Visual Studio 2022 dengan workload **Desktop development with C++**, dan Inno Setup 6 untuk installer.
+
+Portable Windows:
+```powershell
+.\\scripts\\build-windows-portable.ps1 -ServerUrl https://cctv.example.com
+```
+
+Installer Windows:
+```powershell
+.\\scripts\\build-windows-installer.ps1 -ServerUrl https://cctv.example.com
+```
+
+Output berada di `dist/windows/`. Script menghasilkan ZIP portable, installer dengan shortcut Desktop/Start Menu, dan SHA-256. Update client membaca `public/downloads/version.json`; isi URL artifact dan hash setelah upload release. Installer perlu code signing certificate agar SmartScreen tidak memberi peringatan.
 
 ---
 

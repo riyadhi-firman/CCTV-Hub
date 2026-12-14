@@ -268,6 +268,18 @@ export function AppShell() {
             <Download className="h-4 w-4 shrink-0" />
             {!compact && <span className="truncate">APK Android</span>}
           </a>
+          <a
+            href="/downloads/CCTV-Hub-Setup.exe"
+            download="CCTV-Hub-Setup.exe"
+            title={compact ? 'Download Windows' : undefined}
+            className={cn(
+              'flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-slate-400 hover:bg-white/[0.03] hover:text-slate-100 transition-colors border-l-2 border-transparent',
+              compact && 'justify-center px-0',
+            )}
+          >
+            <Download className="h-4 w-4 shrink-0" />
+            {!compact && <span className="truncate">Aplikasi Windows</span>}
+          </a>
         </div>
       </nav>
 

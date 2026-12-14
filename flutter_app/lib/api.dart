@@ -11,7 +11,7 @@ class CctvApi {
   static const _serverUrlKey = 'cctv_server_url';
   static const defaultBaseUrl = String.fromEnvironment(
     'CCTV_HUB_SERVER_URL',
-    defaultValue: 'http://103.142.194.81:3000',
+    defaultValue: 'http://localhost:3000',
   );
 
   String baseUrl;

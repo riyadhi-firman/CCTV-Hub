@@ -1,6 +1,9 @@
 {
   "version": "1.1.3",
   "build": 14,
+  "windows_installer_url": "/downloads/CCTV-Hub-Setup.exe",
+  "windows_portable_url": "/downloads/CCTV-Hub-windows.zip",
+  "windows_sha256": "",
   "apk_url": "/downloads/CCTV-Hub-flutter.apk",
   "notes": "Optimasi performa: hardware H.265 langsung di Android, pooling proxy_hls, keep-alive MediaMTX 60s, polling HLS 250ms, dan stagger tile Live Grid."
 }
