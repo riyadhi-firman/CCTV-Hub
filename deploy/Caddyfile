@@ -1,0 +1,3 @@
+cctv.mmd.net.id {
+    reverse_proxy frontend:80
+}
