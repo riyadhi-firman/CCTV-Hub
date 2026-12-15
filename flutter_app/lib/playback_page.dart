@@ -47,22 +47,8 @@ class _PlaybackPageState extends State<PlaybackPage> {
       error = null;
     });
     try {
-      final from = DateTime(
-        selectedDate.year,
-        selectedDate.month,
-        selectedDate.day,
-        0,
-        0,
-        0,
-      );
-      final to = DateTime(
-        selectedDate.year,
-        selectedDate.month,
-        selectedDate.day,
-        23,
-        59,
-        59,
-      );
+      final from = _dayStart;
+      final to = from.add(const Duration(days: 1));
       final res = await widget.api.searchPlayback(
         '${widget.channel['id']}',
         from,
@@ -193,19 +179,19 @@ class _PlaybackPageState extends State<PlaybackPage> {
       }
     }
     if (containing != null) {
-      final endDt = DateTime.parse('${containing['end_time']}');
-      await _playRange(targetDt.toUtc(), endDt.toUtc());
+      final endDt = DateTime.parse('${containing['end_time']}').toUtc();
+      await _playRange(targetDt.toUtc(), endDt);
     } else if (upcoming != null) {
-      final startDt = DateTime.parse('${upcoming['start_time']}');
-      final endDt = DateTime.parse('${upcoming['end_time']}');
+      final startDt = DateTime.parse('${upcoming['start_time']}').toUtc();
+      final endDt = DateTime.parse('${upcoming['end_time']}').toUtc();
       setState(() => _scrubSec = _secOfDay(startDt.toLocal()));
       await _playRange(startDt.toUtc(), endDt.toUtc());
     } else {
       final last = segments.last;
-      final startDt = DateTime.parse('${last['start_time']}');
-      final endDt = DateTime.parse('${last['end_time']}');
+      final startDt = DateTime.parse('${last['start_time']}').toUtc();
+      final endDt = DateTime.parse('${last['end_time']}').toUtc();
       setState(() => _scrubSec = _secOfDay(startDt.toLocal()));
-      await _playRange(startDt.toUtc(), endDt.toUtc());
+      await _playRange(startDt, endDt);
     }
   }
 
