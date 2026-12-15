@@ -6,6 +6,9 @@ import {
   Calendar,
   Camera,
   Film,
+  HardDrive,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pause,
   Play,
   Radio,
@@ -16,17 +19,12 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, resolveApiUrl } from '@/src/api/client';
-import type { PlaybackSessionResponse, RecordingSegmentPublic } from '@/src/api/schema';
-import {
-  Button,
-  Input,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/src/components/ui/primitives';
+import type {
+  LiveChannelItem,
+  PlaybackSessionResponse,
+  RecordingSegmentPublic,
+} from '@/src/api/schema';
+import { Button, Input, Label } from '@/src/components/ui/primitives';
 import { cn } from '@/src/lib/utils';
 import { useAuthStore } from '@/src/store/authStore';
 
@@ -88,6 +86,8 @@ export function PlaybackPage() {
   const channels = channelsQuery.data ?? [];
 
   const [selectedChannelId, setSelectedChannelId] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [treeOpen, setTreeOpen] = useState(true);
   const [selectedDate, setSelectedDate] = useState<string>(todayLocalDateStr);
   const [segments, setSegments] = useState<RecordingSegmentPublic[]>([]);
   const [searching, setSearching] = useState(false);
@@ -113,6 +113,27 @@ export function PlaybackPage() {
       setSelectedChannelId(channels[0].id);
     }
   }, [channels, selectedChannelId]);
+
+  const filteredChannels = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return channels;
+    return channels.filter(
+      (ch) =>
+        ch.name.toLowerCase().includes(q) ||
+        ch.device_name.toLowerCase().includes(q) ||
+        String(ch.channel_number).includes(q),
+    );
+  }, [channels, searchQuery]);
+
+  const groupedByDevice = useMemo(() => {
+    const groups = new Map<string, { deviceName: string; items: LiveChannelItem[] }>();
+    for (const ch of filteredChannels) {
+      const group = groups.get(ch.device_id);
+      if (group) group.items.push(ch);
+      else groups.set(ch.device_id, { deviceName: ch.device_name, items: [ch] });
+    }
+    return Array.from(groups.values());
+  }, [filteredChannels]);
 
   const dayBounds = useMemo(() => {
     const start = new Date(`${selectedDate}T00:00:00`);
@@ -401,59 +422,101 @@ export function PlaybackPage() {
 
   return (
     <div className="space-y-4">
-      {/* Query Controls */}
-      <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4">
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_200px_auto] gap-4 items-end">
-          <div className="space-y-1.5">
-            <Label htmlFor="pb-channel">Kamera / Channel DVR/NVR</Label>
-            <Select value={selectedChannelId} onValueChange={setSelectedChannelId}>
-              <SelectTrigger id="pb-channel">
-                <SelectValue placeholder="Pilih kamera..." />
-              </SelectTrigger>
-              <SelectContent>
-                {channels.map((ch) => (
-                  <SelectItem key={ch.id} value={ch.id}>
-                    {ch.device_name} — CH{ch.channel_number}: {ch.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+      <div className="flex items-center justify-between gap-2 rounded border border-white/[0.08] bg-[#0E1218] px-3 py-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setTreeOpen((value) => !value)}
+          title={treeOpen ? 'Sembunyikan daftar kamera' : 'Tampilkan daftar kamera'}
+        >
+          {treeOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
+          <span className="hidden sm:inline">Kamera</span>
+        </Button>
+        <span className="text-xs text-slate-500">
+          {selectedChannel
+            ? `${selectedChannel.device_name} · CH${selectedChannel.channel_number}`
+            : 'Pilih kamera'}
+        </span>
+      </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="pb-date">Tanggal Rekaman</Label>
+      <div className={cn('grid grid-cols-1 gap-3 items-start', treeOpen && 'xl:grid-cols-[260px_minmax(0,1fr)]')}>
+        {treeOpen && (
+          <aside className="rounded border border-white/[0.08] bg-[#0E1218] p-2.5 space-y-2.5">
             <div className="relative">
-              <Calendar className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-500" />
+              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
               <Input
-                id="pb-date"
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="pl-9 font-mono tabular-nums"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari kamera / DVR..."
+                className="pl-8 h-9 text-xs"
               />
+            </div>
+            {channelsQuery.isLoading ? (
+              <p className="py-6 text-center text-xs text-slate-400">Memuat daftar kamera...</p>
+            ) : groupedByDevice.length === 0 ? (
+              <p className="py-6 text-center text-xs text-slate-500">Kamera tidak ditemukan.</p>
+            ) : (
+              <div className="max-h-[620px] space-y-3 overflow-y-auto pr-1">
+                {groupedByDevice.map((group) => (
+                  <div key={group.deviceName} className="space-y-1">
+                    <div className="flex items-center gap-1.5 px-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <HardDrive className="h-3 w-3 text-slate-500" />
+                      <span className="truncate">{group.deviceName}</span>
+                    </div>
+                    {group.items.map((ch) => (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => setSelectedChannelId(ch.id)}
+                        className={cn(
+                          'w-full rounded border px-2 py-1.5 text-left text-xs transition-colors',
+                          selectedChannelId === ch.id
+                            ? 'border-sky-500/40 bg-sky-500/10 text-slate-100'
+                            : 'border-transparent bg-[#090C11] text-slate-300 hover:border-white/10 hover:bg-white/[0.04]',
+                        )}
+                      >
+                        <div className="flex items-center gap-2">
+                          <Camera className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <div className="min-w-0">
+                            <p className="truncate font-medium">{ch.name}</p>
+                            <p className="truncate font-mono text-[11px] tabular-nums text-slate-500">
+                              CH{ch.channel_number} · {ch.codec}{ch.resolution ? ` · ${ch.resolution}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </aside>
+        )}
+
+        <section className="min-w-0">
+          <div className="rounded border border-white/[0.08] bg-[#0E1218] p-4">
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="pb-date">Tanggal Rekaman</Label>
+                <div className="relative">
+                  <Calendar className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-500" />
+                  <Input id="pb-date" type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="pl-9 font-mono tabular-nums" />
+                </div>
+              </div>
+              <Button onClick={handleSearch} disabled={searching || !selectedChannelId}>
+                <Search className="h-4 w-4" />
+                {searching ? 'Mencari di DVR...' : 'Cari Rekaman'}
+              </Button>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span>Playback ditarik langsung dari DVR/NVR via RTSP playback &amp; MediaMTX tanpa penyimpanan server.</span>
+              {searchInfo && <span className="font-mono tabular-nums text-slate-300">Protokol: {searchInfo.protocol.toUpperCase()} · {searchInfo.count} segmen</span>}
             </div>
           </div>
 
-          <Button onClick={handleSearch} disabled={searching || !selectedChannelId}>
-            <Search className="h-4 w-4" />
-            {searching ? 'Mencari di DVR...' : 'Cari Rekaman'}
-          </Button>
-        </div>
+          {/* Video Player Viewport */}
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-          <span>
-            Playback ditarik langsung dari DVR/NVR via RTSP playback &amp; MediaMTX tanpa penyimpanan server.
-          </span>
-          {searchInfo && (
-            <span className="font-mono tabular-nums text-slate-300">
-              Protokol: {searchInfo.protocol.toUpperCase()} · {searchInfo.count} segmen
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Video Player Viewport */}
-      <div className="rounded border border-white/[0.08] bg-[#0E1218] overflow-hidden">
+          <div className="rounded border border-white/[0.08] bg-[#0E1218] overflow-hidden">
         <div className="relative aspect-video max-h-[58vh] w-full bg-black flex items-center justify-center">
           <video
             ref={videoRef}
@@ -722,6 +785,8 @@ export function PlaybackPage() {
             </table>
           </div>
         )}
+      </div>
+        </section>
       </div>
     </div>
   );
