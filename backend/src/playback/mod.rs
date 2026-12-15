@@ -305,13 +305,17 @@ pub async fn search_recordings(
     let segments = raw_segments
         .into_iter()
         .enumerate()
-        .map(|(idx, seg)| RecordingSegmentPublic {
-            segment_id: format!("seg_{}_{}", seg.start_time.timestamp(), idx),
-            duration_secs: (seg.end_time - seg.start_time).num_seconds().max(0),
-            start_time: seg.start_time,
-            end_time: seg.end_time,
-            recording_token: seg.recording_token,
-            playback_preview: sanitize_url_no_credentials(&seg.playback_rtsp_url),
+        .filter_map(|(idx, seg)| {
+            let start_time = seg.start_time.max(payload.from);
+            let end_time = seg.end_time.min(payload.to);
+            (end_time > start_time).then(|| RecordingSegmentPublic {
+                segment_id: format!("seg_{}_{}", start_time.timestamp(), idx),
+                duration_secs: (end_time - start_time).num_seconds(),
+                start_time,
+                end_time,
+                recording_token: seg.recording_token,
+                playback_preview: sanitize_url_no_credentials(&seg.playback_rtsp_url),
+            })
         })
         .collect();
 
