@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   Calendar,
   Camera,
+  ChevronDown,
+  ChevronRight,
   Film,
   HardDrive,
   PanelLeftClose,
@@ -88,6 +90,7 @@ export function PlaybackPage() {
   const [selectedChannelId, setSelectedChannelId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [treeOpen, setTreeOpen] = useState(true);
+  const [collapsedDevices, setCollapsedDevices] = useState<Set<string>>(new Set());
   const [selectedDate, setSelectedDate] = useState<string>(todayLocalDateStr);
   const [segments, setSegments] = useState<RecordingSegmentPublic[]>([]);
   const [searching, setSearching] = useState(false);
@@ -457,13 +460,30 @@ export function PlaybackPage() {
               <p className="py-6 text-center text-xs text-slate-500">Kamera tidak ditemukan.</p>
             ) : (
               <div className="max-h-[620px] space-y-3 overflow-y-auto pr-1">
-                {groupedByDevice.map((group) => (
-                  <div key={group.deviceName} className="space-y-1">
-                    <div className="flex items-center gap-1.5 px-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      <HardDrive className="h-3 w-3 text-slate-500" />
-                      <span className="truncate">{group.deviceName}</span>
-                    </div>
-                    {group.items.map((ch) => (
+                {groupedByDevice.map((group) => {
+                  const deviceKey = group.items[0].device_id;
+                  const collapsed = collapsedDevices.has(deviceKey);
+                  return (
+                    <div key={deviceKey} className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCollapsedDevices((current) => {
+                            const next = new Set(current);
+                            if (next.has(deviceKey)) next.delete(deviceKey);
+                            else next.add(deviceKey);
+                            return next;
+                          })
+                        }
+                        className="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+                        aria-expanded={!collapsed}
+                      >
+                        {collapsed ? <ChevronRight className="h-3 w-3 shrink-0" /> : <ChevronDown className="h-3 w-3 shrink-0" />}
+                        <HardDrive className="h-3 w-3 shrink-0 text-slate-500" />
+                        <span className="truncate">{group.deviceName}</span>
+                        <span className="ml-auto font-mono text-[10px] text-slate-600">{group.items.length}</span>
+                      </button>
+                      {!collapsed && group.items.map((ch) => (
                       <button
                         key={ch.id}
                         type="button"
@@ -485,9 +505,10 @@ export function PlaybackPage() {
                           </div>
                         </div>
                       </button>
-                    ))}
-                  </div>
-                ))}
+                      ))}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </aside>
