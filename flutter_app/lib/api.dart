@@ -8,35 +8,18 @@ class CctvApi {
   CctvApi(this.baseUrl);
   static const _accessKey = 'cctv_access_token';
   static const _refreshKey = 'cctv_refresh_token';
-  static const _serverUrlKey = 'cctv_server_url';
-  static const defaultBaseUrl = String.fromEnvironment(
-    'CCTV_HUB_SERVER_URL',
-    defaultValue: 'http://localhost:3000',
-  );
+  static const defaultBaseUrl = 'https://cctv.mmd.net.id';
 
   String baseUrl;
   String? accessToken;
   String? refreshToken;
   Map<String, dynamic>? currentUser;
 
-  static Future<CctvApi> create() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedUrl = prefs.getString(_serverUrlKey)?.trim();
-    final url = (savedUrl != null && savedUrl.isNotEmpty)
-        ? savedUrl
-        : defaultBaseUrl;
-    return CctvApi(normalizeUrl(url));
-  }
+  static Future<CctvApi> create() async => CctvApi(defaultBaseUrl);
 
   static String normalizeUrl(String raw) {
     final trimmed = raw.trim().replaceAll(RegExp(r'/+$'), '');
     return trimmed.isEmpty ? defaultBaseUrl : trimmed;
-  }
-
-  Future<void> setServerUrl(String url) async {
-    baseUrl = normalizeUrl(url);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_serverUrlKey, baseUrl);
   }
 
   String get role => '${currentUser?['role'] ?? 'viewer'}';

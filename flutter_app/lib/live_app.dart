@@ -163,17 +163,14 @@ class _LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<_LoginScreen> {
   final userCtrl = TextEditingController();
   final passCtrl = TextEditingController();
-  late final serverCtrl = TextEditingController(text: widget.api.baseUrl);
   bool loading = false;
   bool obscure = true;
-  bool showServerField = false;
   String? error;
 
   @override
   void dispose() {
     userCtrl.dispose();
     passCtrl.dispose();
-    serverCtrl.dispose();
     super.dispose();
   }
 
@@ -189,7 +186,6 @@ class _LoginScreenState extends State<_LoginScreen> {
       error = null;
     });
     try {
-      await widget.api.setServerUrl(serverCtrl.text);
       await widget.api.login(u, p);
       widget.onSuccess();
     } catch (e) {
@@ -251,31 +247,6 @@ class _LoginScreenState extends State<_LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () =>
-                            setState(() => showServerField = !showServerField),
-                        icon: const Icon(Icons.settings_ethernet, size: 16),
-                        label: Text(
-                          showServerField
-                              ? 'Sembunyikan server'
-                              : 'Ubah alamat server',
-                        ),
-                      ),
-                    ),
-                    if (showServerField) ...[
-                      TextField(
-                        controller: serverCtrl,
-                        keyboardType: TextInputType.url,
-                        decoration: const InputDecoration(
-                          labelText: 'Alamat Server',
-                          hintText: 'http://103.142.194.81:3000',
-                          prefixIcon: Icon(Icons.lan_rounded),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
                     if (error != null) ...[
                       Container(
                         width: double.infinity,

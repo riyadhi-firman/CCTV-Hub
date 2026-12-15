@@ -120,39 +120,6 @@ class _ProfilePageState extends State<_ProfilePage> {
     } catch (_) {}
   }
 
-  Future<void> _editServerUrl() async {
-    final ctrl = TextEditingController(text: widget.api.baseUrl);
-    final updated = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: panel,
-        title: const Text('Alamat Server CCTV Hub'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            hintText: 'http://103.142.194.81:3000',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    if (updated != null && updated.trim().isNotEmpty && mounted) {
-      await widget.api.setServerUrl(updated);
-      setState(() {});
-      await _loadInfo();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final displayName =
@@ -236,8 +203,6 @@ class _ProfilePageState extends State<_ProfilePage> {
                     leading: const Icon(Icons.lan_rounded, color: accent),
                     title: const Text('Server Backend'),
                     subtitle: Text(widget.api.baseUrl),
-                    trailing: const Icon(Icons.edit_outlined, size: 18),
-                    onTap: _editServerUrl,
                   ),
                   const Divider(height: 1, color: panelBorder),
                   ListTile(
