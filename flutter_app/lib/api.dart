@@ -224,18 +224,22 @@ class DeviceStore extends ChangeNotifier {
     notifyListeners();
     try {
       final devices = await api.devices();
-      final channels = List<Map<String, dynamic>>.from(
-        await api.request('GET', '/streams/channels'),
-      );
       final visibleCounts = <String, int>{};
-      for (final channel in channels) {
-        final deviceId = '${channel['device_id'] ?? ''}';
-        visibleCounts[deviceId] = (visibleCounts[deviceId] ?? 0) + 1;
+      try {
+        final channels = List<Map<String, dynamic>>.from(
+          await api.request('GET', '/streams/channels'),
+        );
+        for (final channel in channels) {
+          final deviceId = '${channel['device_id'] ?? ''}';
+          visibleCounts[deviceId] = (visibleCounts[deviceId] ?? 0) + 1;
+        }
+      } catch (_) {
+        // Keep permitted DVR/NVR visible when channel summary request fails.
       }
       items = devices.map((device) {
         final copy = Map<String, dynamic>.from(device);
         final deviceId = '${copy['id'] ?? ''}';
-        copy['channel_count'] = visibleCounts[deviceId] ?? 0;
+        copy['channel_count'] = visibleCounts[deviceId] ?? copy['channel_count'] ?? 0;
         return copy;
       }).toList();
     } catch (e) {
