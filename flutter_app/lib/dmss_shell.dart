@@ -4,7 +4,6 @@ import 'api.dart';
 import 'events_page.dart';
 import 'feature_api.dart';
 import 'home_page.dart';
-import 'live_grid_page.dart';
 import 'ui.dart';
 
 class DmssShell extends StatefulWidget {
@@ -31,10 +30,6 @@ class _DmssShellState extends State<DmssShell> {
       index: index,
       children: [
         HomePage(api: widget.api),
-        Scaffold(
-          appBar: AppBar(title: const Text('Live Grid')),
-          body: LiveGridPage(api: widget.api, embedded: true),
-        ),
         EventsPage(api: widget.api),
         _ProfilePage(
           api: widget.api,
@@ -51,11 +46,6 @@ class _DmssShellState extends State<DmssShell> {
           icon: Icon(Icons.home_outlined),
           selectedIcon: Icon(Icons.home_rounded),
           label: 'Beranda',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.grid_view_outlined),
-          selectedIcon: Icon(Icons.grid_view_rounded),
-          label: 'Live Grid',
         ),
         NavigationDestination(
           icon: Icon(Icons.notifications_outlined),
