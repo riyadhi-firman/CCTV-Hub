@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -85,13 +86,7 @@ class _LiveCctvAppState extends State<LiveCctvApp> {
                 FilledButton(
                   onPressed: () async {
                     Navigator.pop(dialogCtx);
-                    final fullUrl = artifactUrl.startsWith('http')
-                        ? artifactUrl
-                        : '${client.baseUrl}$artifactUrl';
-                    await launchUrl(
-                      Uri.parse(fullUrl),
-                      mode: LaunchMode.externalApplication,
-                    );
+                    await _downloadAndInstallApk(client, artifactUrl);
                   },
                   child: const Text('Unduh & Perbarui'),
                 ),
@@ -112,6 +107,37 @@ class _LiveCctvAppState extends State<LiveCctvApp> {
       if (manual && _navKey.currentContext != null) {
         ScaffoldMessenger.of(_navKey.currentContext!).showSnackBar(
           const SnackBar(content: Text('Tidak dapat terhubung ke server update')),
+        );
+      }
+    }
+  }
+
+  Future<void> _downloadAndInstallApk(CctvApi client, String artifactUrl) async {
+    final ctx = _navKey.currentContext;
+    if (ctx == null) return;
+    try {
+      final fullUrl = artifactUrl.startsWith('http')
+          ? artifactUrl
+          : '${client.baseUrl}$artifactUrl';
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(content: Text('Mengunduh pembaruan...')),
+      );
+      final response = await http.get(Uri.parse(fullUrl)).timeout(const Duration(minutes: 5));
+      if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+        throw Exception('Download APK gagal (${response.statusCode})');
+      }
+      final file = File('${Directory.systemTemp.path}/CCTV-Hub-update.apk');
+      await file.writeAsBytes(response.bodyBytes, flush: true);
+      final opened = await launchUrl(Uri.file(file.path), mode: LaunchMode.externalApplication);
+      if (!opened && ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          const SnackBar(content: Text('Installer Android tidak dapat dibuka')),
+        );
+      }
+    } catch (e) {
+      if (ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          SnackBar(content: Text('Gagal memperbarui: ${e.toString().replaceFirst('Exception: ', '')}')),
         );
       }
     }
