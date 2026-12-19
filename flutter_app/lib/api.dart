@@ -223,7 +223,21 @@ class DeviceStore extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      items = await api.devices();
+      final devices = await api.devices();
+      final channels = List<Map<String, dynamic>>.from(
+        await api.request('GET', '/streams/channels'),
+      );
+      final visibleCounts = <String, int>{};
+      for (final channel in channels) {
+        final deviceId = '${channel['device_id'] ?? ''}';
+        visibleCounts[deviceId] = (visibleCounts[deviceId] ?? 0) + 1;
+      }
+      items = devices.map((device) {
+        final copy = Map<String, dynamic>.from(device);
+        final deviceId = '${copy['id'] ?? ''}';
+        copy['channel_count'] = visibleCounts[deviceId] ?? 0;
+        return copy;
+      }).toList();
     } catch (e) {
       error = e.toString().replaceFirst('Exception: ', '');
     } finally {
